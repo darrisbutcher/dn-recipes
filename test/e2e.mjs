@@ -22,9 +22,9 @@ const p2=await mk();await sign(p2,mail);ok(await has(p2,'#recipes','Chili'),'sec
 await tab(p2,'shop');await a.locator('[data-a=tick]').first().click();ok(await p2.locator('[aria-checked=true]').first().waitFor().then(()=>1,()=>0),'tick syncs live');
 const o=await mk();await sign(o,'o'+mail);ok(await has(o,'#recipes','No recipes yet'),'another account sees nothing');
 // backup, then load into other account
-await a.click('nav [data-t=recipes]');await a.click('[data-a=acct]');await a.screenshot({path:'shots/acct.png'});const[d]=await Promise.all([a.waitForEvent('download'),a.click('[data-a=backup]')]);await d.saveAs('/tmp/bk.json');ok(Object.keys(JSON.parse(fs.readFileSync('/tmp/bk.json')).docs).length>=4,'backup file holds everything');await a.click('#acct [data-a=close]');
-await o.click('[data-a=acct]');await o.setInputFiles('#bfile','/tmp/bk.json');ok(await has(o,'#acctm','Loaded 2 recipes'),'backup loads');await o.click('#acct [data-a=close]');ok(await has(o,'#recipes','Tacos'),'loaded recipes appear');
-await o.click('[data-a=acct]');fs.writeFileSync('/tmp/junk.json','{}');await o.setInputFiles('#bfile','/tmp/junk.json');ok(await has(o,'#acctm','not a DN Recipes'),'wrong file is refused');
+await a.click('nav [data-t=recipes]');await a.click('nav [data-t=settings]');ok(await a.locator('#acctw').textContent()==mail&&await a.locator('section:visible').count()==1&&await a.locator('nav [aria-current=page]').textContent()=='Settings','account and backup are in the Settings tab');await a.screenshot({path:'shots/acct.png'});const[d]=await Promise.all([a.waitForEvent('download'),a.click('[data-a=backup]')]);await d.saveAs('/tmp/bk.json');ok(Object.keys(JSON.parse(fs.readFileSync('/tmp/bk.json')).docs).length>=4,'backup file holds everything');await a.click('nav [data-t=recipes]');
+await o.click('nav [data-t=settings]');await o.setInputFiles('#bfile','/tmp/bk.json');ok(await has(o,'#acctm','Loaded 2 recipes'),'backup loads');await o.click('nav [data-t=recipes]');ok(await has(o,'#recipes','Tacos'),'loaded recipes appear');
+await o.click('nav [data-t=settings]');fs.writeFileSync('/tmp/junk.json','{}');await o.setInputFiles('#bfile','/tmp/junk.json');ok(await has(o,'#acctm','not a DN Recipes'),'wrong file is refused');
 await o.click('[data-a=out]');ok(await o.waitForSelector('#signf:visible').then(()=>1,()=>0),'sign out');
 // categories and filters, with recipes saved before categories existed
 const c=await mk(),cm='c'+mail;await sign(c,cm);await has(c,'#recipes','No recipes yet');
@@ -47,8 +47,8 @@ await tab(c,'week');await c.locator('[data-a=add]').first().click();ok(eq((await
 await tab(c,'recipes');await f('plan','on');ok(eq(await names(),['Omelet']),'on the plan');await f('plan','off');ok((await names()).length==5&&!(await names()).includes('Omelet'),'not on the plan');await f('plan','off');
 await c.locator('#recipes .card',{hasText:'Old stew'}).click();await c.click('#view [data-a=edit]');await c.click('#catb [data-k=Dinner]');await c.screenshot({path:'shots/edit.png'});await c.click('#eds');await c.waitForSelector('#ed',{state:'hidden'});ok(await has(c,'#viewb','Serves 6 · Dinner'),'older recipe given a category');await c.click('#view [data-a=close]');
 ok(eq(await heads(),['Breakfast','Dinner','Taco <night>','No category']),'and it moves to its group');
-await c.click('[data-a=acct]');const[d2]=await Promise.all([c.waitForEvent('download'),c.click('[data-a=backup]')]);await d2.saveAs('/tmp/bk2.json');await c.click('#acct [data-a=close]');
-const c2=await mk();await sign(c2,'d'+mail);await has(c2,'#recipes','No recipes yet');await c2.click('[data-a=acct]');await c2.setInputFiles('#bfile','/tmp/bk2.json');await has(c2,'#acctm','Loaded 6');await c2.click('#acct [data-a=close]');ok(await has(c2,'#recipes .cat','Taco <night>'),'backup keeps categories');
+await c.click('nav [data-t=settings]');const[d2]=await Promise.all([c.waitForEvent('download'),c.click('[data-a=backup]')]);await d2.saveAs('/tmp/bk2.json');await c.click('nav [data-t=recipes]');
+const c2=await mk();await sign(c2,'d'+mail);await has(c2,'#recipes','No recipes yet');await c2.click('nav [data-t=settings]');await c2.setInputFiles('#bfile','/tmp/bk2.json');await has(c2,'#acctm','Loaded 6');await c2.click('nav [data-t=recipes]');ok(await has(c2,'#recipes .cat','Taco <night>'),'backup keeps categories');
 // several categories on one recipe; o3 was saved when a recipe had one
 await old('o3','Old chili',4,'1 lb beef','Dinner');ok(await has(c,'#recipes .card','Old chili')&&eq(await heads(),['Breakfast','Dinner','Taco <night>','No category']),'a recipe with the older single category keeps it');
 const openEdit=async n=>{await c.locator('#recipes .card',{hasText:n}).first().click();await c.click('#view [data-a=edit]')},saved=async()=>{await c.click('#eds');await c.waitForSelector('#ed',{state:'hidden'});await c.click('#view [data-a=close]')},chip=k=>c.click(`#catb [data-k="${k}"]`);
@@ -57,8 +57,8 @@ await openEdit('Old stew');await chip('Chicken');await saved();
 ok(eq(await heads(),['Breakfast','Dinner','Beef','Chicken','spicy','Taco <night>','No category'])&&(await names()).filter(n=>n=='Old chili').length==3,'listed under each of its categories '+await heads());
 await f('cat','dinner');ok(eq(await names(),['Old chili','Old stew']),'filter by meal');await f('cat','beef');ok(eq(await names(),['Old chili'])&&eq(await heads(),['Dinner']),'meal and protein together, listed once');await f('cat','chicken');ok(eq(await names(),['Old chili','Old stew']),'either of two proteins');await c.click('#recipes [data-a=nofilt]');
 await openEdit('Old chili');await chip('Beef');await c.click('#edx');ok(await has(c,'#err','unsaved'),'changed categories count as unsaved');await c.click('#edx');await c.click('#view [data-a=close]');ok((await heads()).includes('Beef'),'and are dropped with Discard');
-await c.click('[data-a=acct]');const[d3]=await Promise.all([c.waitForEvent('download'),c.click('[data-a=backup]')]);await d3.saveAs('/tmp/bk3.json');await c.click('#acct [data-a=close]');
-await c2.click('[data-a=acct]');await c2.setInputFiles('#bfile','/tmp/bk3.json');await has(c2,'#acctm','Loaded 7');await c2.click('#acct [data-a=close]');ok(await has(c2,'#recipes .card','Dinner, Beef, spicy'),'backup keeps every category');
+await c.click('nav [data-t=settings]');const[d3]=await Promise.all([c.waitForEvent('download'),c.click('[data-a=backup]')]);await d3.saveAs('/tmp/bk3.json');await c.click('nav [data-t=recipes]');
+await c2.click('nav [data-t=settings]');await c2.setInputFiles('#bfile','/tmp/bk3.json');await has(c2,'#acctm','Loaded 7');await c2.click('nav [data-t=recipes]');ok(await has(c2,'#recipes .card','Dinner, Beef, spicy'),'backup keeps every category');
 // the text of a written recipe, sorted into the form
 const val=i=>c2.inputValue('#f-'+i),card='Nana <b>rolls</b>\nServes 12\n2 cups flour\n1 tsp salt\nMix well and bake 20 minutes.';
 await c2.click('#p-recipes header [data-a=new]');await c2.click('#scanb');
@@ -88,11 +88,11 @@ ok(!await p2.locator('#shop',{hasText:'Lemons'}).count(),'not on other device ye
 await a.context().setOffline(false);ok(await p2.locator('#shop',{hasText:'Lemons'}).waitFor({timeout:30000}).then(()=>1,()=>0),'sent after reconnect');
 // sharing by email: a owns, g is invited, o is not
 const friend='g'+mail,g=await mk();await sign(g,friend);await has(g,'#recipes','No recipes yet');
-await tab(a,'recipes');await a.click('#recipes [data-a=acct]');await a.fill('#sh-e',mail);await a.click('#shi');ok(await has(a,'#shm','your own account'),'cannot invite yourself');
+await tab(a,'recipes');await a.click('nav [data-t=settings]');await a.fill('#sh-e',mail);await a.click('#shi');ok(await has(a,'#shm','your own account'),'cannot invite yourself');
 await a.fill('#sh-e',' '+friend.toUpperCase());await a.click('#shi');ok(await has(a,'#shm','is invited'),'invite by email');ok(await has(a,'#shl',friend),'invited person is listed');await a.screenshot({path:'shots/invite.png'});
 ok(await has(g,'#inv',mail),'invited person sees the offer live');ok(!await g.locator('#recipes',{hasText:'Chili'}).count(),'and nothing opens by itself');await g.screenshot({path:'shots/offer.png'});
 await g.click('#inv [data-a=openbox]');ok(await has(g,'#recipes','Chili'),'invited person opens the recipes');await g.screenshot({path:'shots/shared.png'});
-await a.click('#acct [data-a=close]');await tab(a,'shop');await tab(g,'shop');ok(await has(g,'#shop .amt','3 lb'),'sees the same list');
+await a.click('nav [data-t=recipes]');await tab(a,'shop');await tab(g,'shop');ok(await has(g,'#shop .amt','3 lb'),'sees the same list');
 const row=(p,t)=>p.locator('#shop .tick',{hasText:t}),on=(p,t)=>p.locator('#shop .tick[aria-checked=true]',{hasText:t}).waitFor({timeout:15000}).then(()=>1,()=>0);
 if(await row(a,'Onion').getAttribute('aria-checked')=='true')await row(a,'Onion').click();await g.locator('#shop .tick[aria-checked=false]',{hasText:'Onion'}).waitFor();
 await a.context().setOffline(true);await row(a,'Lemons').click();await a.fill('#extra','5 limes');await a.press('#extra','Enter');await row(g,'Onion').click();await g.fill('#extra','bread');await g.press('#extra','Enter');await g.waitForTimeout(500);await a.context().setOffline(false);
@@ -102,7 +102,7 @@ await tab(g,'week');await g.locator('[data-a=more]').first().click();await tab(a
 await tab(g,'recipes');await g.click('#p-recipes header [data-a=new]');await g.fill('#f-name','Friend soup');await g.fill('#f-ing','1 leek');await g.click('#eds');await tab(a,'recipes');ok(await has(a,'#recipes','Friend soup'),'recipe added by the invited person reaches the owner');
 await g.reload();ok(await has(g,'#recipes','Chili'),'shared recipes stay open after reload');
 await g.click('#inv [data-a=mybox]');ok(await has(g,'#recipes','No recipes yet'),'back to own recipes, still separate');await g.click('#inv [data-a=openbox]');await has(g,'#recipes','Chili');
-await a.click('#recipes [data-a=acct]');await a.click('[data-a=uninvite]');ok(await has(a,'#shm','no longer'),'owner removes them');
+await a.click('nav [data-t=settings]');await a.click('[data-a=uninvite]');ok(await has(a,'#shm','no longer'),'owner removes them');
 ok(await has(g,'#recipes','No recipes yet'),'removed person is sent back to their own');ok(!await g.locator('#inv .inv').count(),'and the offer is gone');
 for(const[n,p]of Object.entries({a,p2,o,c,c2,g}))ok(!p.errs.length,n+' no page errors '+p.errs.slice(0,3).join(' | '));
 }catch(e){bad++;console.log('FAIL',e.message.slice(0,400))}
