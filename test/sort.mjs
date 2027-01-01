@@ -42,5 +42,8 @@ Chill.`,{name:'Lemon Cake',servings:12,ingredients:'2 eggs\nFor the glaze:\n1 cu
 is('only ingredients',`2 cups rice\n1 egg`,{name:'',servings:0,ingredients:'2 cups rice\n1 egg',steps:''});
 is('only directions, second page',`3. Stir in the milk.\n4) Bake at 350 for\n20 minutes.`,{name:'',ingredients:'',steps:'3. Stir in the milk.\n4) Bake at 350 for 20 minutes.'});
 is('serves inside a step is not taken out',`Soup\n1 leek\nDirections\nServes 4 people well with bread`,{servings:0,steps:'Serves 4 people well with bread'});
+is('a half read from print',`Y2 cup melted butter`,{ingredients:'1/2 cup melted butter'});
 is('nothing',' \n ',{name:'',servings:0,ingredients:'',steps:''});
+const mark=new Function(src+';return doubtful')(),got=mark('¥ cup melted butter\n1 cup milk\n1 1/2 cups flour\nV5 tsp salt\ncup sugar\n½ cup oats\nl tsp soda\nAdd cup by cup\nSalt'),want='[?] cup melted butter\n1 cup milk\n1 1/2 cups flour\n[?] tsp salt\n[?] cup sugar\n½ cup oats\nl tsp soda\nAdd cup by cup\nSalt';
+if(got!=want){bad++;console.log('FAIL doubtful amounts\n'+got)}else console.log('ok   doubtful amounts');
 process.exit(bad?1:0);
