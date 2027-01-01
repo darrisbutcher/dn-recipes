@@ -68,6 +68,7 @@ dialog::backdrop{background:#010a05cc}
 .ing li{display:grid;grid-template-columns:minmax(64px,auto) 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .ing b{max-width:38vw}.ing li.hd{display:block;font-weight:700}
 .prose{white-space:pre-wrap;overflow-wrap:anywhere;max-width:65ch}
+#shoti{display:block;width:100%;height:auto;margin-top:10px;border-radius:12px;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 input[type=date]{-webkit-appearance:none;appearance:none;max-width:260px;display:block}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.days button{padding:6px 0;font-size:14px;line-height:1.25;background:var(--field)}.days button.on{background:var(--red);color:var(--onred)}
 #err{color:var(--red);font-weight:600;min-height:24px;margin-top:10px}
@@ -113,10 +114,12 @@ input[type=date]{-webkit-appearance:none;appearance:none;max-width:260px;display
 <dialog id="ed" aria-labelledby="edt"><div class="dtop"><button data-a="cancel" id="edx">Cancel</button><h3 id="edt"></h3><button class="go" data-a="save" id="eds">Save</button></div>
 <div class="dbody"><p id="err" role="alert"></p>
 <button class="ghost" id="scanb" data-a="scan" style="width:100%" aria-expanded="false" aria-controls="scan">Fill in from a photo</button>
-<div id="scan" hidden><p class="lab">Point your iPhone at the recipe</p><p class="soft">Tap the box below, then tap it again and choose Scan Text. It may be under AutoFill. Hold the camera over the recipe and tap Insert.</p>
-<p class="lab">Or use a photo you already took</p><p class="soft">Open it in Photos, touch and hold the writing, tap Select All, then Copy. Come back and paste it below.</p>
-<textarea id="f-scan" rows="6" style="margin-top:14px" aria-label="Text of the whole recipe" placeholder="The recipe's text goes here"></textarea>
-<button class="go" data-a="sort" style="width:100%;margin-top:8px">Fill in the recipe</button><p class="soft" style="margin-top:8px">Your iPhone reads the writing itself. The photo is not sent or saved by this app.</p></div><p id="scanm" role="status" style="font-weight:600;margin-top:10px"></p><button class="link" id="unscan" data-a="unscan" hidden>Undo</button>
+<p id="scanm" role="status" style="font-weight:600;margin-top:10px"></p><button class="link" id="unscan" data-a="unscan" hidden>Undo</button>
+<div id="scan" hidden><button class="go" id="shootb" data-a="shoot" style="width:100%;margin-top:10px">Take or choose a photo</button><input id="f-shot" type="file" accept="image/*" hidden aria-label="Photo of a written recipe">
+<div id="shot" hidden><p class="lab">Your photo</p><p class="soft" id="shoth"></p><img id="shoti" alt="Your photo of the recipe"></div>
+<p class="lab" id="scanl">Or use text you already copied</p><button class="go" data-a="paste" style="width:100%">Paste the text</button>
+<textarea id="f-scan" rows="5" style="margin-top:10px" aria-labelledby="scanl" placeholder="You can also type or paste here"></textarea>
+<button class="ghost" data-a="sort" style="width:100%;margin-top:8px">Fill in the recipe</button><p class="soft" style="margin-top:8px">The photo is read on this device. It is not sent anywhere or saved. Printed recipes work best.</p></div>
 <label for="f-name">Name</label><input id="f-name" autocomplete="off" maxlength="120">
 <label for="f-cat">Category (optional)</label><div id="catb" class="chips" role="group" aria-label="Pick a category"></div>
 <input id="f-cat" style="margin-top:8px" autocomplete="off" maxlength="40" placeholder="Or type your own">
@@ -245,7 +248,7 @@ const AMT=new RegExp('^(?:[•▢☐*·–—-]\\s*)?(?:'+N+'(?![\\d%.)])|(?:a|a
 function sortRecipe(text){
   const out={name:'',servings:0,ingredients:'',steps:''},ing=[],steps=[],extra=[];let mode='',gap=false;
   const fix=l=>l.replace(/[½⅓⅔¼¾⅛⅜⅝⅞⅕⅙]/g,c=>' '+FR[c]+' ').replace(/⁄/g,'/').replace(/\s+/g,' ').trim()
-    .replace(/^[l|] (?=[a-z])/i,m=>m[0]=='I'?m:'1 ').replace(/^I (?=(\w+))/,(m,x,at,whole)=>Object.hasOwn(U,whole.slice(2).match(/^\w+/)[0].toLowerCase())?'1 ':m) // a scanned 1 that reads as a letter
+    .replace(/^[l|] (?=[a-z])/i,m=>m[0]=='I'?m:'1 ').replace(/^[YV]2 (?=[a-z])/i,'1/2 ').replace(/^I (?=(\w+))/,(m,x,at,whole)=>Object.hasOwn(U,whole.slice(2).match(/^\w+/)[0].toLowerCase())?'1 ':m) // a scanned 1 that reads as a letter
     .replace(/^(\d)([1-7])\/([2-8])(?=\s|$)/,(m,a,b,c)=>+b<+c?a+' '+b+'/'+c:m); // "11/2 cups" is a squeezed 1 1/2
   const bare=l=>{const m=l.replace(/\s*\([^)]*\)/g,'').match(new RegExp('^'+N+'\\s*([a-z]*)\\.?$','i'));return!!m&&(!m[1]||Object.hasOwn(U,m[1].toLowerCase()))};
   const isStep=l=>/^(?:step\s*\d+|\d+\s*[.)]\s+[a-z])/i.test(l)||!AMT.test(l)&&(DO.test(l)||l.length>45&&/[.!]$/.test(l)||l.length>90);
@@ -266,6 +269,10 @@ function sortRecipe(text){
       else if(!mode&&!amt&&!ing.length&&!/:$/.test(l)){if(isStep(l))mode='steps';else{extra.push(l);gap=false;continue}}}
     mode=='steps'?addStep(l):addIng(l);gap=false}
   out.ingredients=ing.join('\n');out.steps=[...extra,...steps].join('\n');return out}
+/* For text read from a photo: an amount that came out as nonsense, like "¥ cup" for 1/2 cup, becomes [?] so it is noticed */
+const doubtful=t=>String(t).split('\n').map(l=>{const m=l.trim().match(/^(?:(\S{1,4}) +)?([a-z]{2,})\.?(?= +\S)/i);
+  if(!m||!/^(?:cups?|tsps?|tbsps?|teaspoons?|tablespoons?|oz|ounces?|lbs?|pounds?|pints?|quarts?)$/i.test(m[2])||/^(?:[\d.\/½⅓⅔¼¾⅛⅜⅝⅞–-]+|[lI|]|[YV]2|an?|[a-z]{3,})$/i.test(m[1]||''))return l;
+  return'[?] '+l.trim().slice(m[1]?m[1].length+1:0).trim()}).join('\n');
 /* Sunday of the week holding d, as a local YYYY-MM-DD */
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dayAt=(w,n)=>{const[y,m,d]=w.split('-').map(Number);return new Date(y,m-1,d+n)};
@@ -405,10 +412,49 @@ function hush(){const e=$('toast');e.classList.remove('on');try{e.hidePopover()}
 function openEd(r,draft){edit={id:r?.id||null,was:null};$('edt').textContent=r?'Edit recipe':'New recipe';$('eddel').hidden=!r;
   const v=draft||{name:r?.name||'',cat:tidy(r?.category),serv:String(r?.servings||4),ing:r?.ingredients||'',steps:r?.steps||''};
   $('f-name').value=v.name;$('f-cat').value=v.cat||'';drawCats();$('f-serv').value=v.serv;$('f-ing').value=v.ing;$('f-steps').value=v.steps;
-  $('err').textContent='';$('edx').textContent='Cancel';$('eds').disabled=false;$('eds').textContent='Save';preview();showScan(false);$('f-scan').value=v.scan||'';$('scanm').textContent='';$('unscan').hidden=true;
+  $('err').textContent='';$('edx').textContent='Cancel';$('eds').disabled=false;$('eds').textContent='Save';preview();showScan(false);$('f-scan').value=v.scan||'';$('scanm').textContent='';$('unscan').hidden=true;showShot();$('shootb').disabled=false;$('shootb').textContent='Take or choose a photo';
   edit.was=draft?draft.was:JSON.stringify(form());$('ed').showModal();$('ed').scrollTop=0}
 /* tap a category instead of typing it; tapping the chosen one takes it off */
 /* ---- the text of a whole recipe, scanned or pasted, sorted into the form. Nothing is saved until the person taps Save. ---- */
+const IPHONE=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+/* The picture is only shown, so that the phone's own text reader can copy from it */
+let shotUrl='';
+function showShot(f){if(shotUrl)URL.revokeObjectURL(shotUrl);shotUrl=f?URL.createObjectURL(f):'';$('shot').hidden=!f;$('scanl').textContent=f?'Then bring the text in':'Or use text you already copied';
+  if(!f)return $('shoti').removeAttribute('src');
+  $('shoth').textContent=IPHONE?'If the app misreads it, your iPhone may do better, above all with handwriting. Touch and hold a word in the photo, tap Select All, then Copy. Then tap Paste the text below.':'';$('shoti').src=shotUrl}
+async function pasteScan(){
+  const say=t=>{$('scanm').textContent=t};say('');
+  try{for(const c of await navigator.clipboard.read()){
+      if(c.types.includes('text/plain')){const t=await(await c.getType('text/plain')).text();if(t.trim()){$('f-scan').value=t;return useScan()}}
+      const k=c.types.find(t=>t.startsWith('image/'));if(k)return gotPicture(await c.getType(k))}
+    say('Nothing has been copied yet. Copy the recipe text first.')}
+  catch{say('Pasting was not allowed. Touch and hold the box instead, then tap Paste.');$('f-scan').focus()}}
+const gotPicture=f=>readShot(f);
+/* Text recognition that runs in the page. It is a few megabytes, so it loads the first time a photo is read and the service worker keeps it. */
+let loading=null;
+const engine=()=>loading??=new Promise((ok,no)=>{const x=document.createElement('script');x.src='reader/tesseract.min.js';x.onload=ok;x.onerror=e=>{x.remove();loading=null;no(e)};document.head.append(x)});
+async function readText(f,tell){
+  const u=URL.createObjectURL(f),i=new Image,c=document.createElement('canvas');
+  try{i.src=u;await i.decode();const k=Math.min(1,2400/Math.max(i.naturalWidth,i.naturalHeight));c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(i,0,0,c.width,c.height)}
+  catch{throw{code:'photo'}}finally{URL.revokeObjectURL(u)}
+  await engine();const at=p=>new URL('reader/'+p,location.href.split(/[?#]/)[0]).href;let w=null,pass=0,last=0;
+  try{w=await Tesseract.createWorker('eng',1,{workerPath:at('worker.min.js'),corePath:at('tesseract-core-simd-lstm.wasm.js'),langPath:at('').replace(/\/$/,''),workerBlobURL:false,cacheMethod:'none',logger:m=>{if(m.status!='recognizing text')return;if(m.progress<last)pass=1;last=m.progress;tell(Math.round((pass+last)*50))}});
+    await w.setParameters({tessedit_pageseg_mode:'4'});
+    /* Straightening rescues a tilted photo but can lose words from a straight one, so read it both ways and keep the one with more sure text. */
+    const a=(await w.recognize(c,{rotateAuto:true})).data,b=(await w.recognize(c)).data,worth=d=>d.confidence*d.text.replace(/\s/g,'').length,best=worth(b)>worth(a)?b:a;return{text:doubtful(best.text),sure:best.confidence}}
+  finally{w?.terminate()}}
+async function readShot(f){
+  const me=edit,b=$('shootb'),say=t=>{$('scanm').textContent=t};if(b.disabled)return;
+  showShot(f);b.disabled=true;b.textContent='Reading the photo…';say('');$('unscan').hidden=true;
+  let m='';
+  try{const{text,sure}=await readText(f,n=>{if(edit==me)b.textContent=`Reading the photo… ${n}%`});if(edit!=me)return;
+    const g=sortRecipe(text),help=IPHONE?' Try the steps next to your photo, or a closer, brighter photo.':' Try a closer, brighter photo, or type it in.';
+    if(!g.ingredients&&!g.steps)m='No recipe could be read in that photo.'+help;
+    else if(sure<75){$('f-scan').value=text;m='This was hard to read, so the form was not filled in. What was read is in the box, where you can correct it.'+help}
+    else{$('f-scan').value=text;useScan();m=$('scanm').textContent+' Look closely at the amounts, above all fractions like 1/2.'+(($('f-ing').value+$('f-steps').value).includes('[?]')?' An amount it could not read is marked [?].':'')+' Tap Fill in from a photo to see your photo again.'}}
+  catch(e){if(edit==me){if(e?.code=='photo'){showShot();m='That photo could not be opened. Try another one.'}else m='The photo could not be read just now. Check your connection and try again.'}}
+  finally{if(edit==me){b.disabled=false;b.textContent='Take or choose a photo';say(m)}}}
 function showScan(on){$('scan').hidden=!on;$('scanb').setAttribute('aria-expanded',on)}
 let unscan=null;
 function useScan(){
@@ -423,7 +469,7 @@ function useScan(){
   $('unscan').hidden=false;unscan=()=>{$('unscan').hidden=true;$('f-name').value=before.name;$('f-serv').value=before.serv;$('f-ing').value=before.ing;$('f-steps').value=before.steps;$('f-scan').value=text;showScan(true);say('');preview()}}
 function drawCats(){const v=low(tidy($('f-cat').value));put('catb',[...CATS,...cats().filter(c=>!CATS.includes(c))].map(c=>`<button data-a="cat" data-k="${esc(c)}" aria-pressed="${low(c)==v}">${esc(c)}</button>`).join(''))}
 const form=()=>({scan:$('f-scan').value,name:$('f-name').value,cat:$('f-cat').value,serv:$('f-serv').value,ing:$('f-ing').value,steps:$('f-steps').value});
-function shutEd(){edit=null;$('ed').close()}
+function shutEd(){edit=null;showShot();$('ed').close()}
 function tryCancel(){if(!edit)return;if(JSON.stringify(form())==edit.was||$('edx').textContent!='Cancel')return shutEd();
   $('edx').textContent='Discard changes';$('err').textContent='You have unsaved changes. Tap Save to keep them.'; $('ed').scrollTop=0}
 async function saveEd(){
@@ -450,7 +496,7 @@ function go(t){tab=t;draw();scrollTo(0,0)}
 const acts={
   tab:b=>go(b.dataset.t),new:()=>{$('pick').close();openEd()},close:b=>b.closest('dialog').close(),
   open:b=>{viewing=b.dataset.id;$('viewb')._h='';drawView();$('view').showModal();$('view').scrollTop=0},
-  edit:()=>openEd(R(viewing)),cancel:tryCancel,save:saveEd,scan:()=>{const on=$('scan').hidden;showScan(on);$('scanm').textContent='';$('unscan').hidden=true},sort:useScan,unscan:()=>unscan(),del:delEd,
+  edit:()=>openEd(R(viewing)),cancel:tryCancel,save:saveEd,scan:()=>{const on=$('scan').hidden;showScan(on);$('scanm').textContent='';$('unscan').hidden=true},sort:useScan,shoot:()=>$('f-shot').click(),paste:pasteScan,unscan:()=>unscan(),del:delEd,
   wk:b=>{start=iso(dayAt(start,len*b.dataset.d));follow=false;openPlan()},now:home,
   dates:()=>{showDates(start,len);$('dates').showModal();$('dates').scrollTop=0},
   len:b=>showDates($('d-a').value||start,b.dataset.n?+b.dataset.n:(+$('d-n').value||len)+ +b.dataset.by),
@@ -485,6 +531,8 @@ $('toast').children[1].onclick=()=>{const f=undo;undo=null;hush();f?.()};
 $('find').oninput=draw;$('pfind').oninput=drawPick;$('f-ing').oninput=preview;$('f-cat').oninput=drawCats;
 $('d-n').oninput=()=>{const v=read();if(v)$('d-b').value=iso(dayAt(v[0],v[1]-1));say()};$('d-a').onchange=()=>{if($('d-a').value)showDates($('d-a').value,$('d-n').value)};
 $('d-b').onchange=()=>{const a=$('d-a').value,b=$('d-b').value;if(!a||!b)return;const n=gap(a,b)+1;$('d-n').value=n;say()};
+$('f-shot').onchange=()=>{const f=$('f-shot').files[0];$('f-shot').value='';if(f)readShot(f)};
+$('ed').addEventListener('paste',e=>{const d=e.clipboardData,f=[...d?.files||[]].find(f=>f.type.startsWith('image/'));if(!f||d.getData('text/plain'))return;e.preventDefault();showScan(true);gotPicture(f)});
 $('view').addEventListener('close',()=>viewing=null);
 $('ed').addEventListener('cancel',e=>{e.preventDefault();tryCancel()});
 $('addf').onsubmit=e=>{e.preventDefault();const t=$('extra').value.trim();if(!t||!can(list))return;if(!parseLine(t)||parseLine(t).head)return toast('Type an item name.');const x={t,i:crypto.randomUUID()};(list.data.extras??=[]).push(x);$('extra').value='';save(list,{extras:Cloud.plus(x)})};
