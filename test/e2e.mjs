@@ -49,6 +49,14 @@ await c.locator('#recipes .card',{hasText:'Old stew'}).click();await c.click('#v
 ok(eq(await heads(),['Breakfast','Dinner','Taco <night>','No category']),'and it moves to its group');
 await c.click('[data-a=acct]');const[d2]=await Promise.all([c.waitForEvent('download'),c.click('[data-a=backup]')]);await d2.saveAs('/tmp/bk2.json');await c.click('#acct [data-a=close]');
 const c2=await mk();await sign(c2,'d'+mail);await has(c2,'#recipes','No recipes yet');await c2.click('[data-a=acct]');await c2.setInputFiles('#bfile','/tmp/bk2.json');await has(c2,'#acctm','Loaded 6');await c2.click('#acct [data-a=close]');ok(await has(c2,'#recipes .cat','Taco <night>'),'backup keeps categories');
+// the text of a written recipe, sorted into the form
+const val=i=>c2.inputValue('#f-'+i),card='Nana <b>rolls</b>\nServes 12\n2 cups flour\n1 tsp salt\nMix well and bake 20 minutes.';
+await c2.click('#p-recipes header [data-a=new]');await c2.click('#scanb');await c2.click('[data-a=sort]');ok(await has(c2,'#scanm','Scan or paste'),'an empty box is explained');await c2.screenshot({path:'shots/scan.png'});
+await c2.fill('#f-scan',card);await c2.click('[data-a=sort]');ok(await has(c2,'#scanm','Filled in')&&await val('name')=='Nana <b>rolls</b>'&&await val('serv')=='12'&&await val('ing')=='2 cups flour\n1 tsp salt'&&await val('steps')=='Mix well and bake 20 minutes.','scanned text fills in the form');
+await c2.screenshot({path:'shots/scanned.png'});ok(!await c2.locator('#recipes',{hasText:'Nana'}).count(),'nothing is saved yet');
+await c2.click('#unscan');ok(await val('scan')==card&&!await val('ing')&&!await val('name')&&await val('serv')=='4','undo puts the text back');await c2.click('[data-a=sort]');
+await c2.click('#scanb');await c2.fill('#f-scan','Ingredients\n1 egg');await c2.click('[data-a=sort]');ok(await has(c2,'#scanm','Added below')&&await val('ing')=='2 cups flour\n1 tsp salt\n1 egg'&&await val('serv')=='12','a second page is added, nothing is lost');
+await c2.click('#eds');ok(await has(c2,'#recipes','Nana <b>rolls</b>'),'and it saves like any recipe');
 // offline: change, reload without a connection, reconnect
 await a.evaluate(()=>navigator.serviceWorker.ready);await a.reload();await has(a,'#recipes','Chili');await tab(a,'shop');await has(a,'#shop','onion');
 await a.context().setOffline(true);ok(await has(a,'#net','offline'),'offline notice');await a.fill('#extra','2 lemons');await a.press('#extra','Enter');ok(await has(a,'#shop','Lemons'),'offline add');await a.waitForTimeout(+process.env.W||0);
