@@ -354,7 +354,7 @@ const SORTS=[['Meal',c=>CATS.includes(c)],['Main protein',c=>MAIN.includes(c)],[
 
 /* ---- search and filters, one set for the recipe list and one for choosing a recipe for a day ---- */
 const blank=()=>({cat:[],plan:'',size:'',serv:''}),F={find:blank(),pfind:blank()};
-const PICKS={plan:['On these plan dates',[['on','On the plan'],['off','Not on the plan']]],size:['Ingredients',[['5','5 or fewer'],['10','10 or fewer']]],serv:['Serves',[['1-2','1 to 2'],['3-4','3 to 4'],['5-99','5 or more']]]};
+const PICKS={plan:['Plan',[['on','Already in my plan'],['off','Not in my plan']]],size:['Ingredients',[['5','5 or fewer'],['10','10 or fewer']]],serv:['Serves',[['1-2','1 to 2'],['3-4','3 to 4'],['5-99','5 or more']]]};
 const nIng=r=>lines(r.ingredients).filter(l=>{const p=parseLine(l);return p&&!p.head}).length;
 /* category filters that still mean something, so a renamed category cannot hide everything */
 const liveCats=f=>{const have=new Set(recipes.flatMap(r=>keysOf(r).length?keysOf(r):['']));return f.cat.filter(c=>have.has(c))};
