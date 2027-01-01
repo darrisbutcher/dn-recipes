@@ -77,6 +77,7 @@ function readBackup(text){
     else if(/^photos\\/[\\w-]{1,80}$/.test(p)){if(jpeg(v.full,FULL)&&jpeg(j.docs[p.replace('photos','recipes')]?.photo,SMALL))out.push([p,{full:v.full}])}
     else if(/^weeks\\/\\d{4}-\\d\\d-\\d\\d$/.test(p)){const days={};for(const[d,ms]of Object.entries(v.days||{}))if(/^[0-6]$/.test(d)&&Array.isArray(ms))days[d]=ms.map(x=>({r:T(x?.r,80),s:I(x?.s,1,99)}));out.push([p,{days}])}
     else if(/^lists\\/\\d{4}-\\d\\d-\\d\\d$/.test(p))out.push([p,{extras:[].concat(v.extras||[]).map(x=>({t:T(x?.t,300)})),checked:[].concat(v.checked||[]).map(x=>({k:T(x?.k,300),a:T(x?.a,300)}))}]);
+    else if(p=='settings/favorites'){const ids=[].concat(v.ids||[]).filter(x=>/^[\\w-]{1,80}$/.test(x));if(ids.length)out.push([p,{ids}])}
     else if(p=='settings/plan'&&/^\\d{4}-\\d\\d-\\d\\d$/.test(v.start))out.push([p,{start:v.start,days:I(v.days,1,MAX)}])}
   return out}
 $('bfile').onchange=async()=>{const f=$('bfile').files[0];$('bfile').value='';if(!f)return;let all;
@@ -85,8 +86,9 @@ $('bfile').onchange=async()=>{const f=$('bfile').files[0];$('bfile').value='';if
   const has=new Set(all.map(x=>x[0]));
   for(const[p,v]of[...all]){if(!p.startsWith('recipes/'))continue;const id=p.slice(8),now=R(id)?.photo;
     if(!v.photo){if(now)v.photo=now}else if(!has.has('photos/'+id)&&now&&now!=v.photo)all.push(['photos/'+id,null])}
-  const n=all.filter(x=>x[0].startsWith('recipes/')).length;
-  try{await db.putAll(all);$('acctm').textContent=`Loaded ${n} recipe${n==1?'':'s'}, with any plans and lists in the file.`}catch{$('acctm').textContent='The backup was not loaded. Check your connection and try again.'}};
+  const n=all.filter(x=>x[0].startsWith('recipes/')).length,at=all.findIndex(x=>x[0]=='settings/favorites'),stars=at<0?null:all.splice(at,1)[0][1].ids;
+  /* stars in the file are added to the ones that are here now */
+  try{await db.putAll(all);if(stars)await db.doc('settings/favorites').merge({ids:Cloud.plus(...stars)});$('acctm').textContent=`Loaded ${n} recipe${n==1?'':'s'}, with any plans and lists in the file.`}catch{$('acctm').textContent='The backup was not loaded. Check your connection and try again.'}};
 let cloud=null,user=null;
 const why=e=>({'access_denied':'Sign-in was cancelled.','stale':'That sign-in took too long. Try again.','auth/network-request-failed':'Could not connect. Check your connection and try again.','auth/operation-not-allowed':'Google sign-in is turned off in Firebase, under Authentication.','auth/user-disabled':'This account has been turned off.','auth/admin-restricted-operation':'New accounts are turned off for this app.'}[e?.code]||'That did not work. Try again in a moment.');
 addEventListener('pageshow',()=>{$('signb').disabled=false});
@@ -108,7 +110,7 @@ function open(){
   slowT=setTimeout(()=>net(navigator.onLine?'Your saved recipes are taking a while. Check your connection.':OFF),navigator.onLine?10000:0);
   db=cloud.database(user.uid,refused);
   db.collection('recipes').onSnapshot(q=>{if(q.metadata.fromCache&&!q.size&&navigator.onLine)return;if(!q.metadata.fromCache)online();gotRecipes=true;recipes=q.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));draw();if($('pick').open)drawPick()},lost);
-  set=live('settings/plan');follow?home():openPlan()}
+  favs=live('settings/favorites');set=live('settings/plan');follow?home():openPlan()}
 addEventListener('offline',()=>{if(user)net(OFF)});addEventListener('online',()=>{if(failed==OFF)net('')});
 boot();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
