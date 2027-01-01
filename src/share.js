@@ -23,7 +23,7 @@ function drawShare(){
   $('shf').hidden=away()}
 Object.assign(acts,{
   openbox:b=>{const o=offers.find(o=>o.uid==b.dataset.id);if(o)openBox(o)},mybox:()=>openBox(null),
-  hidebox:b=>{localStorage.setItem(HID(),JSON.stringify([...stored(HID(),[]),b.dataset.id]));drawShare();toast('You can open them later under Account and sharing.')},
+  hidebox:b=>{localStorage.setItem(HID(),JSON.stringify([...stored(HID(),[]),b.dataset.id]));drawShare();toast('You can open them later in Settings.')},
   uninvite:async b=>{const e=b.dataset.id;if(!navigator.onLine)return $('shm').textContent='You are offline. Connect, then remove them.';
     try{await sharing.remove(e);$('shm').textContent=e+' can no longer open your recipes.'}catch{$('shm').textContent='Not removed. Check your connection and try again.'}}});
 $('shf').onsubmit=async ev=>{ev.preventDefault();const e=$('sh-e').value.trim().toLowerCase(),m=t=>{$('shm').textContent=t};

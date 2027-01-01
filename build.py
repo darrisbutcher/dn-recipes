@@ -15,7 +15,7 @@ nav{padding-bottom:env(safe-area-inset-bottom)}main{padding-bottom:calc(110px + 
 body:not(.in)>nav,body:not(.in)>section:not(#p-sign),body.in>#p-sign{display:none}
 #signf{max-width:420px;padding-top:20px}#signf .go{width:100%;margin-top:20px}
 #signm,#acctm{font-weight:600;min-height:24px;margin-top:12px}
-.acts{display:grid;gap:10px;margin-top:20px}.foot{padding:20px 0;text-align:center}''')
+.acts{display:grid;gap:10px;margin-top:20px}''')
 r('<section id="p-recipes">','''<section id="p-sign">
 <header><div class="wrap"><h1>DN Recipes</h1><p>Your recipes, plans and shopping lists, on every device you sign in on.</p></div></header>
 <main class="wrap"><p id="signw" class="soft" style="padding:32px 0;text-align:center">Opening your recipes…</p>
@@ -23,13 +23,19 @@ r('<section id="p-recipes">','''<section id="p-sign">
 <button class="go" id="signb" data-a="google">Sign in with Google</button><p id="signm" role="alert"></p></div></main></section>
 
 <section id="p-recipes">''')
-r('<dialog id="ed" ','''<dialog id="acct" aria-labelledby="acctt"><div class="dtop"><h3 id="acctt">Account and backup</h3><button data-a="close">Close</button></div><div class="dbody">
-<p class="soft">Signed in as</p><p id="acctw" style="font-weight:600;overflow-wrap:anywhere"></p>
+r('</div></nav>','''<button data-a="tab" data-t="settings"><svg viewBox="0 0 24 24"><path d="M4 7h7M17 7h3M4 17h3M13 17h7"/><circle cx="14" cy="7" r="3"/><circle cx="10" cy="17" r="3"/></svg>Settings</button>
+</div></nav>''')
+r('grid-template-columns:repeat(3,1fr);padding-block:4px','grid-template-columns:repeat(4,1fr);padding-block:4px')
+r("for(const t of['recipes','week','shop'])","for(const t of['recipes','week','shop','settings'])")
+r("function go(t){tab=t;","function go(t){if(t=='settings'&&tab!=t)$('acctm').textContent=$('shm').textContent='';tab=t;")
+r('<nav aria-label="Main">','''<section id="p-settings" hidden>
+<header><div class="wrap"><h1>Settings</h1></div></header>
+<main class="wrap"><h3 class="grp">Account</h3><p class="soft">Signed in as</p><p id="acctw" style="font-weight:600;overflow-wrap:anywhere"></p>
 <h3 class="grp">Backup</h3><p class="soft">A backup is one file with all your recipes, plans and lists. Loading one adds what is in it. Where you already have the same recipe or dates, the backup replaces them.</p>
 <div class="acts"><button class="ghost" data-a="backup">Save a backup file</button><button class="ghost" data-a="restore">Load a backup file</button></div><input id="bfile" type="file" accept=".json,application/json" hidden aria-label="Backup file">
-<p id="acctm" role="status"></p><p style="margin-top:24px"><button class="link" data-a="out">Sign out</button></p></div></dialog>
+<p id="acctm" role="status"></p><p style="margin-top:24px"><button class="link" data-a="out">Sign out</button></p></main></section>
 
-<dialog id="ed" ''')
+<nav aria-label="Main">''')
 r('<script id="logic">','<script src="config.js"></script>\n<script src="cloud.js"></script>\n<script id="logic">')
 # saving
 a=s.index('function live(path){'); b=s.index('async function write(f)')
@@ -49,14 +55,9 @@ r('''const online=()=>{clearTimeout(slowT);slowT=0;if(failed)net('')};''','''con
 const OFF='You are offline. Changes are kept on this device and sent when you are back.';
 const refused=()=>toast('That change was not saved. Check your connection and try again.');''')
 r('''const lost=()=>{clearTimeout(slowT);net('Lost''','''const lost=e=>{clearTimeout(slowT);net(e?.code=='permission-denied'?'The database refused this account. Its rules may not be set up yet.':'Lost''')
-r('''found('find','open'));
-''','''found('find','open'))+(gotRecipes?'<p class="foot"><button class="link" data-a="acct">Account and backup</button></p>':''));
-''')
-r("put('recipes',!gotRecipes?wait","put('recipes',(!gotRecipes?wait")
 r('''function step(b,n){''','''Object.assign(acts,{
   google:async()=>{const b=$('signb');if(!navigator.onLine){$('signm').textContent='You are offline. Connect, then sign in.';return}
     b.disabled=true;$('signm').textContent='';try{await cloud.toGoogle(window.GOOGLE_CLIENT_ID)}catch(e){$('signm').textContent=why(e);b.disabled=false}},
-  acct:()=>{$('acctw').textContent=user.email;$('acctm').textContent='';$('acct').showModal()},
   out:async()=>{await cloud.signOut();location.reload()},
   backup:async()=>{try{
       const docs={};for(const c of KINDS)for(const d of await db.collection(c).all())docs[c+'/'+d.id]=d.data();
@@ -102,7 +103,7 @@ function boot(){
   let back=cloud.fromGoogle().catch(e=>{$('signm').textContent=why(e)});
   cloud.onUser(async u=>{
     if(!u){if(user)return location.reload();await back;if(!user&&!cloud.signedIn())wait('');return}
-    if(user)return;user=u;document.body.classList.add('in');draw();open()})}
+    if(user)return;user=u;$('acctw').textContent=u.email;document.body.classList.add('in');draw();open()})}
 function open(){
   slowT=setTimeout(()=>net(navigator.onLine?'Your saved recipes are taking a while. Check your connection.':OFF),navigator.onLine?10000:0);
   db=cloud.database(user.uid,refused);
@@ -113,12 +114,10 @@ boot();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 '''+s[b:]
 # sharing
-r('Account and backup','Account and sharing',2)
 r('<main class="wrap" id="recipes">','<div class="wrap" id="inv"></div>\n<main class="wrap" id="recipes">')
 r('Use your Google account to open your recipes.','Use your Google account to open your recipes. If someone invited you, use the account they invited.')
 r('#signm,#acctm{','#inv:not(:empty){padding-top:14px}.inv{background:var(--field);border-radius:14px;padding:12px 14px;overflow-wrap:anywhere}.inv .row{margin-top:8px;flex-wrap:wrap}.inv+.inv{margin-top:8px}#shm{font-weight:600;margin-top:12px;overflow-wrap:anywhere}#shl li{border-bottom:1px solid var(--line)}#shl span{overflow-wrap:anywhere}#shm a{color:var(--red);display:inline-block;padding:10px 0}\n#signm,#acctm{')
 r('<h3 class="grp">Backup</h3>','<h3 class="grp">Sharing</h3><div id="shb"></div>\n<form id="shf"><label for="sh-e">Invite someone by their Google email</label><div class="row"><input id="sh-e" class="fill" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com"><button class="go" id="shi">Invite</button></div></form><div id="shm" role="status"></div>\n<h3 class="grp">Backup</h3>')
-r("$('acctm').textContent='';$('acct').showModal()","$('acctm').textContent='';$('shm').textContent='';$('acct').showModal()")
 r("const lost=e=>{","const lost=e=>{if(away()&&e?.code=='permission-denied')return leave();")
 r("db=cloud.database(user.uid,refused);","share();db=cloud.database(box.uid,refused);")
 r("let cloud=null,user=null;",open('src/share.js').read()+"let cloud=null,user=null;")

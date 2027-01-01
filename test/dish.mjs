@@ -18,8 +18,8 @@ await art.screenshot({path:'/tmp/dish.jpg',type:'jpeg',quality:95});await art.se
 const add=async(p,n)=>{await p.click('#p-recipes header [data-a=new]');await p.fill('#f-name',n);await p.fill('#f-ing','2 lb ground beef\n2 onions')},save=async p=>{await p.click('#eds');await p.waitForSelector('#ed',{state:'hidden'})};
 const open=(p,n)=>p.locator('#recipes .card',{hasText:n}).click(),shut=p=>p.click('#view [data-a=close]'),edit=p=>p.click('#view [data-a=edit]');
 const sized=p=>p.waitForFunction(()=>!document.querySelector('#dishi').hidden&&!document.querySelector('#eds').disabled);
-const backup=async(p,f)=>{await p.click('#recipes [data-a=acct]');const[d]=await Promise.all([p.waitForEvent('download'),p.click('[data-a=backup]')]);await d.saveAs(f);await has(p,'#acctm','made');await p.click('#acct [data-a=close]');return JSON.parse(fs.readFileSync(f)).docs};
-const load=async(p,f)=>{await p.click('#recipes [data-a=acct]');await p.setInputFiles('#bfile',f);const r=await has(p,'#acctm','Loaded');await p.click('#acct [data-a=close]');return r};
+const backup=async(p,f)=>{await p.click('nav [data-t=settings]');const[d]=await Promise.all([p.waitForEvent('download'),p.click('[data-a=backup]')]);await d.saveAs(f);await has(p,'#acctm','made');await p.click('nav [data-t=recipes]');return JSON.parse(fs.readFileSync(f)).docs};
+const load=async(p,f)=>{await p.click('nav [data-t=settings]');await p.setInputFiles('#bfile',f);const r=await has(p,'#acctm','Loaded');await p.click('nav [data-t=recipes]');return r};
 try{
 const am='a'+run+'@example.com',gm='g'+run+'@example.com',a=await mk(am);
 await add(a,'Plain soup');await save(a);await add(a,'Chili');
@@ -41,7 +41,7 @@ await a.click('nav [data-t=week]');await a.locator('[data-a=add]').first().click
 await open(a,'Chili');await edit(a);await a.click('#eddel');ok(await gone(a,'#recipes img.pic'),'deleted');ok(!(Object.keys(await backup(a,'/tmp/x.json')).some(k=>k.startsWith('photos/'))),'its photo is deleted too');
 await a.click('#toast button:has-text("Undo")');await has(a,'#recipes img.pic');ok((await backup(a,'/tmp/x.json'))['photos/'+id]?.full==full,'undo brings both back');
 // sharing
-const g=await mk(gm);await a.click('#recipes [data-a=acct]');await a.fill('#sh-e',gm);await a.click('#shi');await has(a,'#shm','is invited');await a.click('#acct [data-a=close]');
+const g=await mk(gm);await a.click('nav [data-t=settings]');await a.fill('#sh-e',gm);await a.click('#shi');await has(a,'#shm','is invited');await a.click('nav [data-t=recipes]');
 await g.click('#inv [data-a=openbox]');await has(g,'#recipes','Chili');await open(g,'Chili');ok(await until(async()=>await wide(g,'#viewp img')==1050),'an invited person sees it');
 await edit(g);await g.setInputFiles('#f-dish','/tmp/red.png');await sized(g);
 await open(a,'Chili');await edit(a);await a.fill('#f-steps','Simmer longer.');await save(g);await until(async()=>await wide(a,'#viewp img')==600);await save(a);
