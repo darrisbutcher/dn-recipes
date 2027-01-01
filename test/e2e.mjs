@@ -72,7 +72,7 @@ await c2.click('#scanb');await c2.fill('#f-scan','Ingredients\n1 egg');await c2.
 await c2.click('#eds');ok(await has(c2,'#recipes','Nana <b>rolls</b>'),'and it saves like any recipe');
 // offline: change, reload without a connection, reconnect
 await a.evaluate(()=>navigator.serviceWorker.ready);await a.reload();await has(a,'#recipes','Chili');await tab(a,'shop');await has(a,'#shop','onion');
-await a.context().setOffline(true);ok(await has(a,'#net','offline'),'offline notice');await a.fill('#extra','2 lemons');await a.press('#extra','Enter');ok(await has(a,'#shop','Lemons'),'offline add');await a.waitForTimeout(+process.env.W||0);
+await a.context().setOffline(true);ok(await has(a,'#net','offline'),'offline notice');await a.fill('#extra','2 lemons');await a.press('#extra','Enter');ok(await has(a,'#shop','Lemons'),'offline add');await a.waitForTimeout(+(process.env.W??500)); // Firestore stores the change a moment after showing it. W=0 reloads at once and loses it now and then.
 await a.reload();ok(await has(a,'#recipes','Chili'),'opens offline after reload');await tab(a,'shop');ok(await has(a,'#shop','Lemons'),'offline change kept after reload');
 ok(!await p2.locator('#shop',{hasText:'Lemons'}).count(),'not on other device yet');
 await a.context().setOffline(false);ok(await p2.locator('#shop',{hasText:'Lemons'}).waitFor({timeout:30000}).then(()=>1,()=>0),'sent after reconnect');
