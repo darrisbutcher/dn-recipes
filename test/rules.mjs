@@ -13,10 +13,10 @@ const o=await google('owner'),f=await google('friend'),x=await google('stranger'
 for(const[n,m,p,t,w,d]of[
   ['owner writes','PATCH',R,o.t,200],['owner reads','GET',R,o.t,200],
   ['not invited reads','GET',R,f.t,403],['not invited writes','PATCH',R,f.t,403],['not invited deletes','DELETE',R,f.t,403],['not invited lists','GET',`users/${o.u}/recipes`,f.t,403],
-  ['signed out reads','GET',R,null,403],['signed out writes','PATCH',R,null,403],['outside own area','PATCH','stuff/a',o.t,403],
+  ['signed out reads','GET',R,null,403],['signed out writes','PATCH',R,null,403],['owner writes a photo','PATCH',`users/${o.u}/photos/a`,o.t,200],['not invited reads a photo','GET',`users/${o.u}/photos/a`,f.t,403],['signed out reads a photo','GET',`users/${o.u}/photos/a`,null,403],['outside own area','PATCH','stuff/a',o.t,403],
   ['stranger invites themselves','PATCH',S,x.t,403,list(x.email,x.email)],['owner cannot pose as another email','PATCH',S,o.t,403,list(x.email,f.email)],
   ['owner invites','PATCH',S,o.t,200,list(o.email,f.email,late)],
-  ['invited reads','GET',R,f.t,200],['invited lists','GET',`users/${o.u}/recipes`,f.t,200],['invited writes','PATCH',R,f.t,200],['invited writes a plan','PATCH',`users/${o.u}/weeks/2027-01-03`,f.t,200],
+  ['invited reads','GET',R,f.t,200],['invited reads a photo','GET',`users/${o.u}/photos/a`,f.t,200],['invited lists','GET',`users/${o.u}/recipes`,f.t,200],['invited writes','PATCH',R,f.t,200],['invited writes a plan','PATCH',`users/${o.u}/weeks/2027-01-03`,f.t,200],
   ['invited cannot invite others','PATCH',S,f.t,403,list(o.email,f.email,x.email)],['invited cannot delete the share','DELETE',S,f.t,403],
   ['stranger still blocked','GET',R,x.t,403],['stranger cannot see who is invited','GET',S,x.t,403],['unverified email blocked','GET',R,fake.t,403],
   ['owner cannot read the invited account','GET',`users/${f.u}/recipes/a`,o.t,403]])is(n,await q(m,p,t,d),w);

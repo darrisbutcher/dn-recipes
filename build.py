@@ -63,21 +63,27 @@ r('''function step(b,n){''','''Object.assign(acts,{
       const f=new File([JSON.stringify({app:'dn-recipes',version:1,saved:new Date().toISOString(),docs},null,1)],'dn-recipes-backup-'+iso(new Date)+'.json',{type:'application/json'});
       if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});
       else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
-      $('acctm').textContent='Backup made.'}
+      const lack=Object.keys(docs).filter(k=>k.startsWith('recipes/')&&docs[k].photo&&!docs[k.replace('recipes','photos')]).length;
+      $('acctm').textContent=lack?`Backup made, but ${lack} photo${lack==1?' is':'s are'} only in it at a small size. Connect and save it again to get ${lack==1?'it':'them'} in full.`:'Backup made.'}
     catch(e){if(e?.name!='AbortError')$('acctm').textContent='The backup was not made. Check your connection and try again.'}},
   restore:()=>$('bfile').click()});
-const KINDS=['recipes','weeks','lists','settings'];
+const KINDS=['recipes','photos','weeks','lists','settings'];
 /* Only keeps what the app itself would have written */
 function readBackup(text){
   const j=JSON.parse(text);if(j?.app!='dn-recipes'||!j.docs)throw 0;const out=[],T=(v,n)=>String(v??'').slice(0,n),I=(v,a,b)=>Math.min(b,Math.max(a,Math.round(+v)||a));
   for(const[p,v]of Object.entries(j.docs)){let m;if(!v||typeof v!='object')continue;
-    if(/^recipes\\/[\\w-]{1,80}$/.test(p)){if(v.name&&v.ingredients)out.push([p,{name:T(v.name,120),categories:catsOf(v).slice(0,20),servings:I(v.servings,1,99),ingredients:T(v.ingredients,5e4),steps:T(v.steps,1e5),sample:!!v.sample,created:+v.created||Date.now()}])}
+    if(/^recipes\\/[\\w-]{1,80}$/.test(p)){if(v.name&&v.ingredients)out.push([p,{name:T(v.name,120),categories:catsOf(v).slice(0,20),servings:I(v.servings,1,99),ingredients:T(v.ingredients,5e4),steps:T(v.steps,1e5),sample:!!v.sample,created:+v.created||Date.now(),...(jpeg(v.photo,SMALL)&&{photo:v.photo})}])}
+    else if(/^photos\\/[\\w-]{1,80}$/.test(p)){if(jpeg(v.full,FULL)&&jpeg(j.docs[p.replace('photos','recipes')]?.photo,SMALL))out.push([p,{full:v.full}])}
     else if(/^weeks\\/\\d{4}-\\d\\d-\\d\\d$/.test(p)){const days={};for(const[d,ms]of Object.entries(v.days||{}))if(/^[0-6]$/.test(d)&&Array.isArray(ms))days[d]=ms.map(x=>({r:T(x?.r,80),s:I(x?.s,1,99)}));out.push([p,{days}])}
     else if(/^lists\\/\\d{4}-\\d\\d-\\d\\d$/.test(p))out.push([p,{extras:[].concat(v.extras||[]).map(x=>({t:T(x?.t,300)})),checked:[].concat(v.checked||[]).map(x=>({k:T(x?.k,300),a:T(x?.a,300)}))}]);
     else if(p=='settings/plan'&&/^\\d{4}-\\d\\d-\\d\\d$/.test(v.start))out.push([p,{start:v.start,days:I(v.days,1,MAX)}])}
   return out}
 $('bfile').onchange=async()=>{const f=$('bfile').files[0];$('bfile').value='';if(!f)return;let all;
   try{all=readBackup(await f.text());if(!all.length)throw 0}catch{$('acctm').textContent='That file is not a DN Recipes backup.';return}
+  /* a backup from before photos, or one without the larger copy, leaves the photo that is here now */
+  const has=new Set(all.map(x=>x[0]));
+  for(const[p,v]of[...all]){if(!p.startsWith('recipes/'))continue;const id=p.slice(8),now=R(id)?.photo;
+    if(!v.photo){if(now)v.photo=now}else if(!has.has('photos/'+id)&&now&&now!=v.photo)all.push(['photos/'+id,null])}
   const n=all.filter(x=>x[0].startsWith('recipes/')).length;
   try{await db.putAll(all);$('acctm').textContent=`Loaded ${n} recipe${n==1?'':'s'}, with any plans and lists in the file.`}catch{$('acctm').textContent='The backup was not loaded. Check your connection and try again.'}};
 let cloud=null,user=null;
