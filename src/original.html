@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>DN Recipes</title>
-<meta name="claude:search" content="A phone-sized recipe box, meal planner and grocery list in one app. A person types or pastes their own recipes, puts them on the days of a plan that can start on any date and last any number of days, and gets one shopping list with shared ingredients added together, then ticks items off while shopping. Dark green pages, bright green text and buttons and little drawn plates of food. Also: meal prep planner, cookbook, shopping cart list.">
+<meta name="claude:search" content="A phone-sized recipe box, meal planner and grocery list in one app. A person types or pastes their own recipes, puts them on the days of a plan that can start on any date and last any number of days, and gets one shopping list with shared ingredients added together, then ticks items off while shopping. Dark green pages, white text, bright green buttons and little drawn plates of food. Also: meal prep planner, cookbook, shopping cart list.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 /* One dark green look, day and night. --red is the highlight color (bright green), a name kept from the first design. */
-:root{color-scheme:dark;--bg:#03130b;--ink:#3df08f;--soft:#1fc770;--line:#0d5c33;--top:#08301c;--topink:#3df08f;--field:#0a3d23;--red:#1aff80;--onred:#02150b;--plate:#e6fff1;--shade:#9fd8b8}
+:root{color-scheme:dark;--bg:#03130b;--ink:#fff;--soft:#c3d6cb;--edge:#1fc770;--line:#0d5c33;--top:#08301c;--topink:#fff;--field:#0a3d23;--red:#1aff80;--onred:#02150b;--plate:#e6fff1;--shade:#9fd8b8}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
 html{background:var(--bg)}body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 40%,#0a3d23,var(--bg) 78%)}
@@ -32,7 +32,7 @@ nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(
 nav .wrap{display:grid;grid-template-columns:repeat(3,1fr);padding-block:4px}
 nav button{display:grid;justify-items:center;gap:1px;font-size:13px;min-height:54px;color:var(--soft)}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-nav [aria-current=page]{color:var(--red)}
+nav [aria-current=page]{color:var(--ink)}nav [aria-current=page] svg{color:var(--red)}
 ul{list-style:none;margin:0;padding:0}
 .card{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:center;width:100%;text-align:start;padding:12px 0;border-radius:0;border-bottom:1px solid var(--line);font-weight:400}
 .card svg{width:84px;height:84px}
@@ -46,7 +46,7 @@ ul{list-style:none;margin:0;padding:0}
 .grp{margin:24px 0 2px}
 .item{display:flex;align-items:center;border-bottom:1px solid var(--line)}
 .tick{flex:1;display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;text-align:start;padding:10px 0;font-weight:400;border-radius:0}
-.tick i{width:28px;height:28px;border:2px solid var(--soft);border-radius:9px;display:grid;place-items:center}
+.tick i{width:28px;height:28px;border:2px solid var(--edge);border-radius:9px;display:grid;place-items:center}
 .tick b{font-weight:600;font-size:17px;overflow-wrap:anywhere}.tick small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
 .tick .amt{font-weight:700;text-align:end;max-width:42vw}
 .tick[aria-checked=true] i{background:var(--red);border-color:var(--red)}
@@ -71,7 +71,7 @@ dialog::backdrop{background:#010a05cc}
 input[type=date]{-webkit-appearance:none;appearance:none;max-width:260px;display:block}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.days button{padding:6px 0;font-size:14px;line-height:1.25;background:var(--field)}.days button.on{background:var(--red);color:var(--onred)}
 #err{color:var(--red);font-weight:600;min-height:24px;margin-top:10px}
-#toast{position:fixed;left:16px;right:16px;bottom:82px;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border:0;border-radius:14px;padding:6px 8px 6px 16px;display:none;align-items:center;justify-content:space-between;gap:10px;min-height:52px;z-index:20;inset-block-start:auto;width:auto;height:auto;overflow:visible}
+#toast{position:fixed;left:16px;right:16px;bottom:82px;max-width:520px;margin:auto;background:#3df08f;color:var(--bg);border:0;border-radius:14px;padding:6px 8px 6px 16px;display:none;align-items:center;justify-content:space-between;gap:10px;min-height:52px;z-index:20;inset-block-start:auto;width:auto;height:auto;overflow:visible}
 #toast.on{display:flex}#toast button{color:inherit;text-decoration:underline}
 #net{background:var(--red);color:var(--onred);padding:10px 16px;text-align:center;font-weight:600}
 [hidden]{display:none!important}
