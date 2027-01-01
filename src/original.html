@@ -36,6 +36,8 @@ nav [aria-current=page]{color:var(--ink)}nav [aria-current=page] svg{color:var(-
 ul{list-style:none;margin:0;padding:0}
 .card{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:center;width:100%;text-align:start;padding:12px 0;border-radius:0;border-bottom:1px solid var(--line);font-weight:400}
 .card svg{width:84px;height:84px}
+.pic{display:block;object-fit:cover;background:var(--field)}.card .pic{width:84px;height:84px;border-radius:14px}.meal .pic{width:48px;height:48px;border-radius:10px}
+.dish{display:block;width:100%;height:auto;max-height:42vh;object-fit:cover;background:var(--field)}#dishi{border-radius:12px;margin-bottom:10px;max-height:300px}.hero.txt{grid-template-columns:1fr;padding-top:18px}
 .tag{display:inline-block;background:var(--top);color:var(--topink);font-size:13px;font-weight:600;border-radius:6px;padding:0 7px;line-height:22px}
 .day{padding:16px 0;border-bottom:1px solid var(--line)}
 .day.today h3{color:var(--red)}
@@ -102,7 +104,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;max-width:260px;display
 <button data-a="tab" data-t="shop"><svg viewBox="0 0 24 24"><path d="M3 4h3l2 11h10l2-8H7"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>Shopping</button>
 </div></nav>
 
-<dialog id="view" aria-label="Recipe"><div class="dtop"><button data-a="close">Close</button><button data-a="edit">Edit</button></div><div id="viewb"></div></dialog>
+<dialog id="view" aria-label="Recipe"><div class="dtop"><button data-a="close">Close</button><button data-a="edit">Edit</button></div><div id="viewp"></div><div id="viewb"></div></dialog>
 
 <dialog id="pick" aria-label="Choose a recipe"><div class="dtop"><h3 id="pickt"></h3><button data-a="close">Close</button></div><div class="dbody"><div class="row"><input id="pfind" class="fill" type="search" placeholder="Name or ingredient" aria-label="Search recipes to add" autocomplete="off"><button class="ghost" id="pfindb" data-a="filts" data-id="pfind" aria-expanded="false" aria-controls="pfindf">Filters</button></div><div id="pfindf" class="filt" style="margin-top:14px" hidden></div><div id="pickb"></div></div></dialog>
 
@@ -122,6 +124,9 @@ input[type=date]{-webkit-appearance:none;appearance:none;max-width:260px;display
 <textarea id="f-scan" rows="5" style="margin-top:10px" aria-labelledby="scanl" placeholder="You can also type or paste here"></textarea>
 <button class="ghost" data-a="sort" style="width:100%;margin-top:8px">Fill in the recipe</button><p class="soft" style="margin-top:8px">The photo is read on this device. It is not sent anywhere or saved. Printed recipes work best.</p></div>
 <label for="f-name">Name</label><input id="f-name" autocomplete="off" maxlength="120">
+<p class="lab">Photo of the finished dish (optional)</p><p class="soft" style="margin-bottom:8px">Shown with the recipe. It does not fill anything in.</p>
+<img id="dishi" class="dish" alt="Photo of the finished dish" hidden><div class="row" style="flex-wrap:wrap"><button class="ghost" id="dishb" data-a="dish">Add a dish photo</button><button class="link" id="dishx" data-a="undish" hidden>Remove photo</button></div>
+<p id="dishm" role="status" style="font-weight:600"></p><input id="f-dish" type="file" accept="image/*" hidden aria-label="Photo of the finished dish">
 <p class="lab">Categories (optional)</p><p class="soft">Pick as many as you like.</p><div id="catb"></div>
 <div class="row" style="margin-top:10px"><input id="f-cat" class="fill" autocomplete="off" maxlength="120" placeholder="Or type your own" aria-label="Your own category" enterkeyhint="done"><button class="ghost" data-a="addcat">Add</button></div>
 <label for="f-serv">How many people it serves</label><input id="f-serv" type="number" inputmode="numeric" min="1" max="99" style="width:110px">
@@ -297,6 +302,30 @@ function plate(text,name){
     s+=`<g transform="translate(${f(x)} ${f(y)}) rotate(${t})"><ellipse cx="1" cy="1.6" rx="${f(w)}" ry="${f(w*.66)}" fill="#2d1210" opacity=".22"/><ellipse rx="${f(w)}" ry="${f(w*.66)}" fill="${c}"/><ellipse cx="-1.5" cy="-1.5" rx="${f(w*.5)}" ry="${f(w*.22)}" fill="#fff" opacity=".28"/></g>`}
   return`<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="51" cy="53" r="46" fill="#2d1210" opacity=".13"/><circle cx="50" cy="50" r="46" fill="var(--plate)" stroke="var(--shade)"/><circle cx="50" cy="50" r="35" fill="none" stroke="var(--shade)" stroke-width="1.5"/>${s}</svg>`}
 
+/* ---- dish photos: a small copy in the recipe itself (`photo`), for the lists, and a larger one in photos/<recipe id> (`full`), read when the recipe is opened ---- */
+/* Anyone invited can write these, so only a plain JPEG is ever shown or stored. */
+const jpeg=(s,max)=>typeof s=='string'&&s.length<=max&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s)?s:'';
+const SMALL=1e5,FULL=9e5,thumbs=new Map;
+function thumb(r){const s=r.photo;if(!s)return'';let u=thumbs.get(s);
+  if(u===undefined){u='';if(jpeg(s,SMALL))try{u=URL.createObjectURL(new Blob([Uint8Array.from(atob(s.split(',')[1]),c=>c.charCodeAt(0))],{type:'image/jpeg'}))}catch{}thumbs.set(s,u)}
+  return u}
+const pic=r=>{const u=thumb(r);return u?`<img class="pic" src="${u}" alt="" decoding="sync">`:plate(r.ingredients,r.name)};
+/* A picture file drawn on a canvas, no larger than `max` on its long side. Drawing it again also leaves out where it was taken. */
+async function canvasOf(f,max){
+  const u=URL.createObjectURL(f),i=new Image,c=document.createElement('canvas');
+  try{i.src=u;await i.decode();const k=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight));c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(i,0,0,c.width,c.height);return c}
+  catch{throw{code:'photo'}}finally{URL.revokeObjectURL(u)}}
+/* The database takes documents up to 1 MB and the free plan holds 1 GB, so photos are kept well under that. */
+async function shrink(f){let full='';
+  for(const[max,q]of[[1400,.8],[1400,.65],[1100,.6],[800,.5]]){full=(await canvasOf(f,max)).toDataURL('image/jpeg',q);if(full.length<4e5)break}
+  const small=(await canvasOf(f,360)).toDataURL('image/jpeg',.7);
+  if(!jpeg(full,FULL)||!jpeg(small,SMALL))throw{code:'photo'};return{full,small}}
+/* the larger copy for the recipe that is open */
+let big='',bigOf=null,bigStop=null;
+function watchBig(id){if(id==bigOf)return;bigStop?.();bigStop=null;big='';bigOf=id;
+  if(id)bigStop=db.doc('photos/'+id).onSnapshot(s=>{if(bigOf!=id)return;big=jpeg(s.data()?.full,FULL);if(viewing)drawView()},()=>{})}
+
 /* ---- saving: one live document per week plan and per shopping list ---- */
 function live(path){
   const o={path,data:{},ready:false,dirty:false,busy:false};
@@ -383,7 +412,7 @@ function found(w,a){
   return top+[...cs,''].map(c=>{const g=rs.filter(r=>under(r).includes(low(c)));return g.length?`<h2 class="cat">${esc(c||'No category')} <span class="soft">${g.length}</span></h2>`+cards(g,a):''}).join('')}
 const dayName=(d,w='long')=>fmt(dayAt(start,d),{weekday:w,month:'short',day:'numeric'}),all=()=>[...Array(len).keys()];
 const count=r=>{const n=nIng(r);return n+(n==1?' ingredient':' ingredients')};
-const cards=(rs,a)=>'<ul>'+rs.map(r=>`<li><button class="card" data-a="${a}" data-id="${esc(r.id)}">${plate(r.ingredients,r.name)}<span><h3>${esc(r.name)}</h3><span class="soft">Serves ${esc(r.servings)}, ${count(r)}${catsOf(r).length?'<br>'+esc(catsOf(r).join(', ')):''}</span>${r.sample?' <span class="tag">Sample</span>':''}</span></button></li>`).join('')+'</ul>';
+const cards=(rs,a)=>'<ul>'+rs.map(r=>`<li><button class="card" data-a="${a}" data-id="${esc(r.id)}">${pic(r)}<span><h3>${esc(r.name)}</h3><span class="soft">Serves ${esc(r.servings)}, ${count(r)}${catsOf(r).length?'<br>'+esc(catsOf(r).join(', ')):''}</span>${r.sample?' <span class="tag">Sample</span>':''}</span></button></li>`).join('')+'</ul>';
 const none=(h,p,b='')=>`<div class="none">${plate('','empty')}<h2>${h}</h2><p class="soft">${p}</p>${b}</div>`;
 function put(id,html){const e=$(id);if(e._h!==html){e._h=html;const f=e.contains(document.activeElement)?document.activeElement.dataset:null;e.innerHTML=html;
   if(f?.a)[...e.querySelectorAll('[data-a]')].find(b=>['a','id','d','i','k'].every(k=>b.dataset[k]===f[k]))?.focus({preventScroll:true})}}
@@ -399,7 +428,7 @@ function draw(){
   const loading=!gotRecipes||!plans.length||!plans.every(o=>o.ready||o.data.days)||!(set?.ready||set?.data.start);
   const today=iso(new Date);
   put('week',loading?wait:all().map(d=>{const dt=dayAt(start,d),[o,w]=spot(d),ms=o.data.days?.[w]||[];
-    return`<div class="day${iso(dt)==today?' today':''}"><div class="row"><h3 class="fill">${fmt(dt,{weekday:'long'})} <span class="soft">${fmt(dt,{month:'short',day:'numeric'})}</span></h3><button class="ghost" data-a="add" data-d="${d}" aria-label="Add a recipe on ${dayName(d)}">Add</button></div>`+ms.map((m,i)=>{const r=R(m.r);return!r?'':`<div class="meal">${plate(r.ingredients,r.name)}<button class="nm" data-a="open" data-id="${esc(r.id)}">${esc(r.name)}</button><button class="x" data-a="rm" data-d="${d}" data-i="${i}" aria-label="Remove ${esc(r.name)}">×</button><div class="step"><button class="x" data-a="less" data-d="${d}" data-i="${i}" aria-label="Fewer servings"${m.s<=1?' disabled':''}>−</button><span>${m.s} serving${m.s==1?'':'s'}</span><button class="x" data-a="more" data-d="${d}" data-i="${i}" aria-label="More servings">+</button></div></div>`}).join('')+'</div>'}).join('')+'<p style="padding:20px 0"><button class="go" style="width:100%" data-a="tab" data-t="shop">See the shopping list</button></p>');
+    return`<div class="day${iso(dt)==today?' today':''}"><div class="row"><h3 class="fill">${fmt(dt,{weekday:'long'})} <span class="soft">${fmt(dt,{month:'short',day:'numeric'})}</span></h3><button class="ghost" data-a="add" data-d="${d}" aria-label="Add a recipe on ${dayName(d)}">Add</button></div>`+ms.map((m,i)=>{const r=R(m.r);return!r?'':`<div class="meal">${pic(r)}<button class="nm" data-a="open" data-id="${esc(r.id)}">${esc(r.name)}</button><button class="x" data-a="rm" data-d="${d}" data-i="${i}" aria-label="Remove ${esc(r.name)}">×</button><div class="step"><button class="x" data-a="less" data-d="${d}" data-i="${i}" aria-label="Fewer servings"${m.s<=1?' disabled':''}>−</button><span>${m.s} serving${m.s==1?'':'s'}</span><button class="x" data-a="more" data-d="${d}" data-i="${i}" aria-label="More servings">+</button></div></div>`}).join('')+'</div>'}).join('')+'<p style="padding:20px 0"><button class="go" style="width:100%" data-a="tab" data-t="shop">See the shopping list</button></p>');
   const it=loading||!list?[]:shopping(),done=it.filter(ticked).length,ex=list?.data.extras||[];
   put('prog',it.length?`<p style="margin-bottom:6px"><b>${done} of ${it.length}</b> in the cart</p><div class="bar"><i style="width:${done/it.length*100}%"></i></div>`:'');
   put('shop',loading?wait:!it.length?none('Nothing to buy yet','Put recipes on your plan and everything they need shows up here, added together.','<button class="go" data-a="tab" data-t="week">Choose recipes</button>'):
@@ -407,7 +436,8 @@ function draw(){
     `<div class="row" style="padding:22px 0;flex-wrap:wrap"><button class="ghost" data-a="copy">Copy list</button>${done?'<button class="ghost" data-a="untick">Untick everything</button>':''}</div>`);
   if(viewing)drawView()}
 function drawView(){const r=R(viewing);if(!r){$('view').close();return}
-  put('viewb',`<div class="hero"><div><h2>${esc(r.name)}</h2><p style="margin-top:8px">Serves ${esc(r.servings)}${catsOf(r).length?' · '+esc(catsOf(r).join(', ')):''}${r.sample?' · sample recipe':''}</p></div>${plate(r.ingredients,r.name)}</div><div class="dbody"><p class="lab" style="margin-top:0">Add to ${range()}</p><div class="days">${all().map(d=>`<button data-a="put" data-d="${d}" class="${meals(d).some(m=>m.r==r.id)?'on':''}" aria-label="Add to ${dayName(d)}">${fmt(dayAt(start,d),{weekday:'short'})}<br>${dayAt(start,d).getDate()}</button>`).join('')}</div><h3 class="grp">Ingredients</h3>${ing(r.ingredients,true)}${r.steps?`<h3 class="grp" style="margin-bottom:8px">Directions</h3><p class="prose">${esc(r.steps)}</p>`:''}</div>`)}
+  const small=thumb(r);watchBig(small?r.id:null);put('viewp',small?`<img class="dish" src="${big||small}" alt="Photo of ${esc(r.name)}" decoding="sync">`:'');
+  put('viewb',`<div class="hero${small?' txt':''}"><div><h2>${esc(r.name)}</h2><p style="margin-top:8px">Serves ${esc(r.servings)}${catsOf(r).length?' · '+esc(catsOf(r).join(', ')):''}${r.sample?' · sample recipe':''}</p></div>${small?'':plate(r.ingredients,r.name)}</div><div class="dbody"><p class="lab" style="margin-top:0">Add to ${range()}</p><div class="days">${all().map(d=>`<button data-a="put" data-d="${d}" class="${meals(d).some(m=>m.r==r.id)?'on':''}" aria-label="Add to ${dayName(d)}">${fmt(dayAt(start,d),{weekday:'short'})}<br>${dayAt(start,d).getDate()}</button>`).join('')}</div><h3 class="grp">Ingredients</h3>${ing(r.ingredients,true)}${r.steps?`<h3 class="grp" style="margin-bottom:8px">Directions</h3><p class="prose">${esc(r.steps)}</p>`:''}</div>`)}
 /* keep=true shows each line as written; otherwise how the app reads it */
 function ing(text,keep){return'<ul class="ing">'+lines(text).map(l=>{const p=parseLine(l);if(!p)return'';if(p.head)return`<li class="hd">${esc(p.head)}</li>`;
   if(keep)return`<li style="display:block">${esc(l.trim())}</li>`;
@@ -420,7 +450,7 @@ function toast(t,label,fn){const e=$('toast');clearTimeout(toastT);undo=fn||null
 function hush(){const e=$('toast');e.classList.remove('on');try{e.hidePopover()}catch{}}
 function openEd(r,draft){edit={id:r?.id||null,was:null,cats:draft?draft.cats||[]:r?[...catsOf(r)]:[]};$('edt').textContent=r?'Edit recipe':'New recipe';$('eddel').hidden=!r;
   const v=draft||{name:r?.name||'',cat:'',serv:String(r?.servings||4),ing:r?.ingredients||'',steps:r?.steps||''};
-  $('f-name').value=v.name;$('f-cat').value=v.cat||'';drawCats();$('f-serv').value=v.serv;$('f-ing').value=v.ing;$('f-steps').value=v.steps;
+  $('f-name').value=v.name;$('f-cat').value=v.cat||'';drawCats();drawDish();$('dishm').textContent='';$('f-serv').value=v.serv;$('f-ing').value=v.ing;$('f-steps').value=v.steps;
   $('err').textContent='';$('edx').textContent='Cancel';$('eds').disabled=false;$('eds').textContent='Save';preview();showScan(false);$('f-scan').value=v.scan||'';$('scanm').textContent='';$('unscan').hidden=true;showShot();$('shootb').disabled=false;$('shootb').textContent='Take or choose a photo';
   edit.was=draft?draft.was:JSON.stringify(form());$('ed').showModal();$('ed').scrollTop=0}
 /* ---- the text of a whole recipe, scanned or pasted, sorted into the form. Nothing is saved until the person taps Save. ---- */
@@ -442,10 +472,7 @@ const gotPicture=f=>readShot(f);
 let loading=null;
 const engine=()=>loading??=new Promise((ok,no)=>{const x=document.createElement('script');x.src='reader/tesseract.min.js';x.onload=ok;x.onerror=e=>{x.remove();loading=null;no(e)};document.head.append(x)});
 async function readText(f,tell){
-  const u=URL.createObjectURL(f),i=new Image,c=document.createElement('canvas');
-  try{i.src=u;await i.decode();const k=Math.min(1,2400/Math.max(i.naturalWidth,i.naturalHeight));c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
-    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(i,0,0,c.width,c.height)}
-  catch{throw{code:'photo'}}finally{URL.revokeObjectURL(u)}
+  const c=await canvasOf(f,2400);
   await engine();const at=p=>new URL('reader/'+p,location.href.split(/[?#]/)[0]).href;let w=null,pass=0,last=0;
   try{w=await Tesseract.createWorker('eng',1,{workerPath:at('worker.min.js'),corePath:at('tesseract-core-simd-lstm.wasm.js'),langPath:at('').replace(/\/$/,''),workerBlobURL:false,cacheMethod:'none',logger:m=>{if(m.status!='recognizing text')return;if(m.progress<last)pass=1;last=m.progress;tell(Math.round((pass+last)*50))}});
     await w.setParameters({tessedit_pageseg_mode:'4'});
@@ -480,7 +507,15 @@ function drawCats(){const on=edit.cats.map(low),all=sortCats([...KNOWN,...cats()
   put('catb',SORTS.map(([t,is])=>{const g=all.filter(is);return g.length?`<p class="sub">${t}</p><div class="chips" role="group" aria-label="${t}">${g.map(c=>`<button data-a="cat" data-k="${esc(c)}" aria-pressed="${on.includes(low(c))}">${esc(c)}</button>`).join('')}</div>`:''}).join(''))}
 const withTyped=()=>{const used=cats();return sortCats([...edit.cats,...$('f-cat').value.split(',').map(t=>used.find(c=>low(c)==low(tidy(t)))||t)])};
 function addCat(){edit.cats=withTyped();$('f-cat').value='';drawCats()}
-const form=()=>({scan:$('f-scan').value,name:$('f-name').value,cat:$('f-cat').value,cats:edit?.cats||[],serv:$('f-serv').value,ing:$('f-ing').value,steps:$('f-steps').value});
+/* edit.photo: undefined leaves the saved photo alone, null takes it off, {full,small} is a new one */
+function drawDish(){const r=edit.id&&R(edit.id),u=edit.photo?edit.photo.full:edit.photo===null||!r?'':bigOf==r.id&&big||thumb(r);
+  $('dishi').hidden=$('dishx').hidden=!u;if(u)$('dishi').src=u;else $('dishi').removeAttribute('src');$('dishb').textContent=u?'Change the photo':'Add a dish photo'}
+async function useDish(f){const me=edit,b=$('dishb'),s=$('eds');if(b.disabled||s.disabled)return;
+  b.disabled=s.disabled=true;b.textContent='Adding the photo…';$('dishm').textContent='';
+  try{const p=await shrink(f);if(edit==me)me.photo=p}catch{if(edit==me)$('dishm').textContent='That photo could not be opened. Try another one.'}
+  b.disabled=false;if(edit==me){s.disabled=false;drawDish()}}
+function noDish(){edit.photo=edit.id&&R(edit.id)?.photo?null:undefined;$('dishm').textContent='';drawDish();$('dishb').focus()}
+const form=()=>({photo:edit?.photo===null?'none':edit?.photo?.full||'',scan:$('f-scan').value,name:$('f-name').value,cat:$('f-cat').value,cats:edit?.cats||[],serv:$('f-serv').value,ing:$('f-ing').value,steps:$('f-steps').value});
 function shutEd(){edit=null;showShot();$('ed').close()}
 function tryCancel(){if(!edit)return;if(JSON.stringify(form())==edit.was||$('edx').textContent!='Cancel')return shutEd();
   $('edx').textContent='Discard changes';$('err').textContent='You have unsaved changes. Tap Save to keep them.'; $('ed').scrollTop=0}
@@ -492,13 +527,16 @@ async function saveEd(){
   if(!db||!gotRecipes)return bad(failed||'Still connecting. Try again in a moment.');
   const old=edit.id&&R(edit.id),me=edit,id=edit.id||(edit.id=db.collection('recipes').doc().id),b=$('eds'),categories=withTyped();
   b.disabled=true;b.textContent='Saving…';
-  try{await write(()=>db.doc('recipes/'+id).set({name,categories,servings:serv,ingredients:f.ing.trim(),steps:f.steps.trim(),sample:!!old?.sample,created:old?.created||Date.now()}));
+  const p=edit.photo,photo=p===undefined?old?.photo:p?.small;
+  try{await write(()=>db.putAll([['recipes/'+id,{name,categories,servings:serv,ingredients:f.ing.trim(),steps:f.steps.trim(),sample:!!old?.sample,created:old?.created||Date.now(),...(photo&&{photo})}],...(p===undefined?[]:[['photos/'+id,p&&{full:p.full}]])]));
     if(edit==me){shutEd();toast('Saved '+name)}}
   catch(e){if(edit==me)bad('Not saved. Check your connection and tap Save again.')}
   b.disabled=false;b.textContent='Save'}
 async function delEd(){const r=R(edit.id);if(!r)return;const{id,...body}=clone(r);
-  try{await write(()=>db.doc('recipes/'+id).delete());viewing=null;$('view').close();shutEd();
-    toast('Deleted '+r.name,'Undo',()=>write(()=>db.doc('recipes/'+id).set(body)).catch(()=>toast('Could not bring it back. Try adding it again.')))}
+  /* kept for Undo; if it cannot be read in time, Undo brings back the small copy */
+  const full=r.photo&&(bigOf==id&&big||await Promise.race([db.doc('photos/'+id).get().then(s=>s.data()?.full),new Promise(t=>setTimeout(t,3000))]).catch(()=>'')),both=(a,b)=>db.putAll([['recipes/'+id,a],...(r.photo?[['photos/'+id,b]]:[])]);
+  try{await write(()=>both(null,null));viewing=null;$('view').close();shutEd();
+    toast('Deleted '+r.name,'Undo',()=>write(()=>both(body,full?{full}:null)).catch(()=>toast('Could not bring it back. Try adding it again.')))}
   catch(e){$('err').textContent='Not deleted. Check your connection and try again.';$('ed').scrollTop=0}}
 function addMeal(d,id){const[o,w]=spot(d);if(!can(o))return false;const r=R(id);((o.data.days??={})[w]??=[]).push({r:id,s:r.servings||4});save(o,day(o,w));toast(`${r.name} added to ${dayName(d)}`);return true}
 function drawPick(){drawFilters('pfind');$('pfindb').hidden=!recipes.length;put('pickb',recipes.length?found('pfind','choose'):none('No recipes yet','Add a recipe first, then put it on a day.','<button class="go" data-a="new">Add a recipe</button>'))}
@@ -508,7 +546,7 @@ function go(t){tab=t;draw();scrollTo(0,0)}
 const acts={
   tab:b=>go(b.dataset.t),new:()=>{$('pick').close();openEd()},close:b=>b.closest('dialog').close(),
   open:b=>{viewing=b.dataset.id;$('viewb')._h='';drawView();$('view').showModal();$('view').scrollTop=0},
-  edit:()=>openEd(R(viewing)),cancel:tryCancel,save:saveEd,scan:()=>{const on=$('scan').hidden;showScan(on);$('scanm').textContent='';$('unscan').hidden=true},sort:useScan,shoot:()=>$('f-shot').click(),paste:pasteScan,unscan:()=>unscan(),del:delEd,
+  edit:()=>openEd(R(viewing)),cancel:tryCancel,save:saveEd,scan:()=>{const on=$('scan').hidden;showScan(on);$('scanm').textContent='';$('unscan').hidden=true},sort:useScan,shoot:()=>$('f-shot').click(),dish:()=>$('f-dish').click(),undish:noDish,paste:pasteScan,unscan:()=>unscan(),del:delEd,
   wk:b=>{start=iso(dayAt(start,len*b.dataset.d));follow=false;openPlan()},now:home,
   dates:()=>{showDates(start,len);$('dates').showModal();$('dates').scrollTop=0},
   len:b=>showDates($('d-a').value||start,b.dataset.n?+b.dataset.n:(+$('d-n').value||len)+ +b.dataset.by),
@@ -545,7 +583,8 @@ $('d-n').oninput=()=>{const v=read();if(v)$('d-b').value=iso(dayAt(v[0],v[1]-1))
 $('d-b').onchange=()=>{const a=$('d-a').value,b=$('d-b').value;if(!a||!b)return;const n=gap(a,b)+1;$('d-n').value=n;say()};
 $('f-shot').onchange=()=>{const f=$('f-shot').files[0];$('f-shot').value='';if(f)readShot(f)};
 $('ed').addEventListener('paste',e=>{const d=e.clipboardData,f=[...d?.files||[]].find(f=>f.type.startsWith('image/'));if(!f||d.getData('text/plain'))return;e.preventDefault();showScan(true);gotPicture(f)});
-$('view').addEventListener('close',()=>viewing=null);
+$('view').addEventListener('close',()=>{viewing=null;watchBig(null)});
+$('f-dish').onchange=()=>{const f=$('f-dish').files[0];$('f-dish').value='';if(f)useDish(f)};
 $('ed').addEventListener('cancel',e=>{e.preventDefault();tryCancel()});
 $('addf').onsubmit=e=>{e.preventDefault();const t=$('extra').value.trim();if(!t||!can(list))return;if(!parseLine(t)||parseLine(t).head)return toast('Type an item name.');const x={t,i:crypto.randomUUID()};(list.data.extras??=[]).push(x);$('extra').value='';save(list,{extras:Cloud.plus(x)})};
 

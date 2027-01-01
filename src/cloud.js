@@ -55,5 +55,7 @@ export function connect(config,emulator){
         collection:p=>({doc:()=>({id:doc(collection(fs,root+p)).id}),
           onSnapshot:(f,bad)=>onSnapshot(collection(fs,root+p),live,q=>f({size:q.size,metadata:q.metadata,docs:q.docs.map(snap)}),bad),
           all:()=>(navigator.onLine?getDocsFromServer:getDocs)(collection(fs,root+p)).then(q=>q.docs.map(snap))}),
-        /* entries: [[path, data]] */
-        async putAll(entries){for(let i=0;i<entries.length;i+=400){const b=writeBatch(fs);for(const[p,v]of entries.slice(i,i+400))b.set(d(p),v);await sent(b.commit(),onRefused)}}}}}}
+        /* entries: [[path, data]], where null deletes. Entries that fit in one request are saved together or not at all. */
+        async putAll(entries){let b=writeBatch(fs),n=0,size=0;const send=()=>{const p=b.commit();b=writeBatch(fs);n=size=0;return sent(p,onRefused)};
+          for(const[p,v]of entries){const k=v?JSON.stringify(v).length:0;if(n&&(n>=400||size+k>4e6))await send();v?b.set(d(p),v):b.delete(d(p));n++;size+=k}
+          if(n)await send()}}}}}
