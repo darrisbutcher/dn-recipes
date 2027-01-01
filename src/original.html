@@ -53,6 +53,7 @@ ul{list-style:none;margin:0;padding:0}
 .tick[aria-checked=true] i::after{content:"";width:12px;height:6px;border:solid var(--onred);border-width:0 0 3px 3px;transform:translateY(-2px) rotate(-45deg)}
 .tick[aria-checked=true] b,.tick[aria-checked=true] .amt{text-decoration:line-through;color:var(--soft)}
 .bar{height:10px;border-radius:9px;background:var(--bg);overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
+.sub{font-size:15px;font-weight:600;color:var(--soft);margin:10px 0 6px}
 .cat{font-size:24px;margin:28px 0 0}.cat .soft{font:500 15px Figtree,system-ui,sans-serif}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{background:var(--field);font-weight:500;padding:0 14px;max-width:100%;overflow-wrap:anywhere}header .chips button{background:var(--bg);color:var(--ink)}
 .chips button[aria-pressed=true],header .chips button[aria-pressed=true]{background:var(--red);color:var(--onred)}
@@ -121,8 +122,8 @@ input[type=date]{-webkit-appearance:none;appearance:none;max-width:260px;display
 <textarea id="f-scan" rows="5" style="margin-top:10px" aria-labelledby="scanl" placeholder="You can also type or paste here"></textarea>
 <button class="ghost" data-a="sort" style="width:100%;margin-top:8px">Fill in the recipe</button><p class="soft" style="margin-top:8px">The photo is read on this device. It is not sent anywhere or saved. Printed recipes work best.</p></div>
 <label for="f-name">Name</label><input id="f-name" autocomplete="off" maxlength="120">
-<label for="f-cat">Category (optional)</label><div id="catb" class="chips" role="group" aria-label="Pick a category"></div>
-<input id="f-cat" style="margin-top:8px" autocomplete="off" maxlength="40" placeholder="Or type your own">
+<p class="lab">Categories (optional)</p><p class="soft">Pick as many as you like.</p><div id="catb"></div>
+<div class="row" style="margin-top:10px"><input id="f-cat" class="fill" autocomplete="off" maxlength="120" placeholder="Or type your own" aria-label="Your own category" enterkeyhint="done"><button class="ghost" data-a="addcat">Add</button></div>
 <label for="f-serv">How many people it serves</label><input id="f-serv" type="number" inputmode="numeric" min="1" max="99" style="width:110px">
 <label for="f-ing">Ingredients</label><p class="soft" style="margin-bottom:6px">One per line, amount first. You can paste a whole list.</p>
 <textarea id="f-ing" rows="8" placeholder="2 cups flour&#10;1 onion, diced&#10;3 cloves garlic" autocapitalize="off" spellcheck="true"></textarea>
@@ -339,42 +340,50 @@ function shopping(){
 const ticked=i=>(list?.data.checked||[]).some(c=>c.k==i.key&&c.a==i.amount);
 const fmt=(d,o)=>d.toLocaleDateString('en-US',o);
 function range(){const a=dayAt(start,0),b=dayAt(start,len-1);if(len==1)return fmt(a,{month:'short',day:'numeric'});return fmt(a,{month:'short',day:'numeric'})+' to '+(a.getMonth()==b.getMonth()?b.getDate():fmt(b,{month:'short',day:'numeric'}))}
-/* ---- categories: one optional name per recipe. Recipes saved before categories existed have none. ---- */
-const CATS=['Breakfast','Lunch','Dinner','Side dish','Dessert','Snack'],low=s=>s.toLowerCase();
-const tidy=s=>{const t=String(s??'').replace(/\s+/g,' ').trim().slice(0,40).trim();return low(t)=='no category'?'':CATS.find(c=>low(c)==low(t))||t};
-const catKey=r=>low(tidy(r.category));
-/* the names in use, each spelled one way: the usual ones first, then the person's own by name */
-function cats(rs=recipes){const m=new Map;for(const r of rs){const c=tidy(r.category);if(c&&!m.has(low(c)))m.set(low(c),c)}
-  const at=c=>CATS.includes(c)?CATS.indexOf(c):CATS.length;return[...m.values()].sort((a,b)=>at(a)-at(b)||a.localeCompare(b))}
+/* ---- categories: any number of names per recipe, in `categories`. Older recipes have one name in `category`, or none. ---- */
+const CATS=['Breakfast','Lunch','Dinner','Side dish','Dessert','Snack'],MAIN=['Beef','Chicken','Pork','Turkey','Seafood','Meatless'],KNOWN=[...CATS,...MAIN],low=s=>s.toLowerCase();
+const tidy=s=>{const t=String(s??'').replace(/\s+/g,' ').trim().slice(0,40).trim();return low(t)=='no category'?'':KNOWN.find(c=>low(c)==low(t))||t};
+/* the usual ones first, then the person's own by name, each spelled one way */
+function sortCats(list){const m=new Map;for(const x of list){const c=tidy(x);if(c&&!m.has(low(c)))m.set(low(c),c)}
+  const at=c=>KNOWN.includes(c)?KNOWN.indexOf(c):KNOWN.length;return[...m.values()].sort((a,b)=>at(a)-at(b)||a.localeCompare(b))}
+const seenCats=new WeakMap;
+function catsOf(r){let c=seenCats.get(r);if(!c)seenCats.set(r,c=sortCats(Array.isArray(r.categories)?r.categories:[r.category]));return c}
+const keysOf=r=>catsOf(r).map(low),cats=()=>sortCats(recipes.flatMap(catsOf));
+/* meal, main protein, or the person's own */
+const SORTS=[['Meal',c=>CATS.includes(c)],['Main protein',c=>MAIN.includes(c)],['Other categories',c=>!KNOWN.includes(c)]],kindOf=c=>SORTS.findIndex(k=>k[1](tidy(c)));
 
 /* ---- search and filters, one set for the recipe list and one for choosing a recipe for a day ---- */
 const blank=()=>({cat:[],plan:'',size:'',serv:''}),F={find:blank(),pfind:blank()};
 const PICKS={plan:['On these plan dates',[['on','On the plan'],['off','Not on the plan']]],size:['Ingredients',[['5','5 or fewer'],['10','10 or fewer']]],serv:['Serves',[['1-2','1 to 2'],['3-4','3 to 4'],['5-99','5 or more']]]};
 const nIng=r=>lines(r.ingredients).filter(l=>{const p=parseLine(l);return p&&!p.head}).length;
 /* category filters that still mean something, so a renamed category cannot hide everything */
-const liveCats=f=>{const have=new Set(recipes.map(catKey));return f.cat.filter(c=>have.has(c))};
+const liveCats=f=>{const have=new Set(recipes.flatMap(r=>keysOf(r).length?keysOf(r):['']));return f.cat.filter(c=>have.has(c))};
 const active=f=>liveCats(f).length+['plan','size','serv'].filter(k=>f[k]).length;
+/* Dinner or Lunch, and Beef or Pork: any one of a kind will do, but every kind that was picked has to fit */
+function fits(r,cs){const have=keysOf(r);if(!have.length)return!cs.length||cs.includes('');if(!cs.length)return true;
+  const want=cs.filter(Boolean);return want.length>0&&want.every(c=>want.some(x=>kindOf(x)==kindOf(c)&&have.includes(x)))}
 function search(w){
   const f=F[w],words=low($(w).value).split(/[\s,]+/).filter(Boolean),cs=liveCats(f),[a,b]=f.serv.split('-');
   const on=f.plan&&new Set(all().flatMap(d=>meals(d).map(m=>m.r)));
-  return recipes.filter(r=>{const t=low(r.name+'\n'+r.ingredients+'\n'+tidy(r.category));
-    return words.every(x=>t.includes(x))&&(!cs.length||cs.includes(catKey(r)))&&(!on||on.has(r.id)==(f.plan=='on'))&&(!f.size||nIng(r)<=+f.size)&&(!f.serv||r.servings>=+a&&r.servings<=+b)})}
+  return recipes.filter(r=>{const t=low(r.name+'\n'+r.ingredients+'\n'+catsOf(r).join('\n'));
+    return words.every(x=>t.includes(x))&&fits(r,cs)&&(!on||on.has(r.id)==(f.plan=='on'))&&(!f.size||nIng(r)<=+f.size)&&(!f.serv||r.servings>=+a&&r.servings<=+b)})}
 function drawFilters(w){
   const f=F[w],n=active(f),cs=cats(),chip=(i,k,t,on)=>`<button data-a="filt" data-id="${w}" data-i="${i}" data-k="${esc(k)}" aria-pressed="${on}">${esc(t)}</button>`;
   const group=(t,h)=>`<p class="lab">${t}</p><div class="chips" role="group" aria-label="${t}">${h}</div>`;
   $(w+'b').textContent=n?`Filters (${n})`:'Filters';
-  put(w+'f',(cs.length?group('Category',cs.map(c=>chip('cat',low(c),c,f.cat.includes(low(c)))).join('')+(recipes.some(r=>!catKey(r))?chip('cat','','No category',f.cat.includes('')):'')):'')+
+  put(w+'f',(cs.length?SORTS.map(([t,is],i)=>{const h=cs.filter(is).map(c=>chip('cat',low(c),c,f.cat.includes(low(c)))).join('')+(i==2&&recipes.some(r=>!catsOf(r).length)?chip('cat','','No category',f.cat.includes('')):'');return h&&group(t,h)}).join(''):'')+
     Object.entries(PICKS).map(([i,[t,os]])=>group(t,os.map(([k,l])=>chip(i,k,l,f[i]==k)).join(''))).join(''))}
-/* the recipes that match, under their category headings */
+/* the recipes that match, under each of their categories. With a category filter on, only once, under the first one that was picked. */
 function found(w,a){
   const rs=search(w),n=active(F[w]),clear=`<button class="link" data-a="nofilt" data-id="${w}">Clear filters</button>`;
   if(!rs.length)return none('No match',n?'No recipe fits that search and those filters.':'No recipe has that in its name, ingredients or category.',n?clear:'');
   const cs=cats(),top=n?`<div class="row found"><span class="fill soft" role="status">${rs.length} of ${recipes.length} recipe${recipes.length==1?'':'s'}</span>${clear}</div>`:'';
   if(!cs.length)return top+cards(rs,a);
-  return top+[...cs,''].map(c=>{const g=rs.filter(r=>catKey(r)==low(c));return g.length?`<h2 class="cat">${esc(c||'No category')} <span class="soft">${g.length}</span></h2>`+cards(g,a):''}).join('')}
+  const picked=liveCats(F[w]),under=r=>{const k=keysOf(r);return!k.length?['']:picked.length?[k.find(c=>picked.includes(c))]:k};
+  return top+[...cs,''].map(c=>{const g=rs.filter(r=>under(r).includes(low(c)));return g.length?`<h2 class="cat">${esc(c||'No category')} <span class="soft">${g.length}</span></h2>`+cards(g,a):''}).join('')}
 const dayName=(d,w='long')=>fmt(dayAt(start,d),{weekday:w,month:'short',day:'numeric'}),all=()=>[...Array(len).keys()];
 const count=r=>{const n=nIng(r);return n+(n==1?' ingredient':' ingredients')};
-const cards=(rs,a)=>'<ul>'+rs.map(r=>`<li><button class="card" data-a="${a}" data-id="${esc(r.id)}">${plate(r.ingredients,r.name)}<span><h3>${esc(r.name)}</h3><span class="soft">Serves ${esc(r.servings)}, ${count(r)}</span>${r.sample?' <span class="tag">Sample</span>':''}</span></button></li>`).join('')+'</ul>';
+const cards=(rs,a)=>'<ul>'+rs.map(r=>`<li><button class="card" data-a="${a}" data-id="${esc(r.id)}">${plate(r.ingredients,r.name)}<span><h3>${esc(r.name)}</h3><span class="soft">Serves ${esc(r.servings)}, ${count(r)}${catsOf(r).length?'<br>'+esc(catsOf(r).join(', ')):''}</span>${r.sample?' <span class="tag">Sample</span>':''}</span></button></li>`).join('')+'</ul>';
 const none=(h,p,b='')=>`<div class="none">${plate('','empty')}<h2>${h}</h2><p class="soft">${p}</p>${b}</div>`;
 function put(id,html){const e=$(id);if(e._h!==html){e._h=html;const f=e.contains(document.activeElement)?document.activeElement.dataset:null;e.innerHTML=html;
   if(f?.a)[...e.querySelectorAll('[data-a]')].find(b=>['a','id','d','i','k'].every(k=>b.dataset[k]===f[k]))?.focus({preventScroll:true})}}
@@ -398,7 +407,7 @@ function draw(){
     `<div class="row" style="padding:22px 0;flex-wrap:wrap"><button class="ghost" data-a="copy">Copy list</button>${done?'<button class="ghost" data-a="untick">Untick everything</button>':''}</div>`);
   if(viewing)drawView()}
 function drawView(){const r=R(viewing);if(!r){$('view').close();return}
-  put('viewb',`<div class="hero"><div><h2>${esc(r.name)}</h2><p style="margin-top:8px">Serves ${esc(r.servings)}${tidy(r.category)?' · '+esc(tidy(r.category)):''}${r.sample?' · sample recipe':''}</p></div>${plate(r.ingredients,r.name)}</div><div class="dbody"><p class="lab" style="margin-top:0">Add to ${range()}</p><div class="days">${all().map(d=>`<button data-a="put" data-d="${d}" class="${meals(d).some(m=>m.r==r.id)?'on':''}" aria-label="Add to ${dayName(d)}">${fmt(dayAt(start,d),{weekday:'short'})}<br>${dayAt(start,d).getDate()}</button>`).join('')}</div><h3 class="grp">Ingredients</h3>${ing(r.ingredients,true)}${r.steps?`<h3 class="grp" style="margin-bottom:8px">Directions</h3><p class="prose">${esc(r.steps)}</p>`:''}</div>`)}
+  put('viewb',`<div class="hero"><div><h2>${esc(r.name)}</h2><p style="margin-top:8px">Serves ${esc(r.servings)}${catsOf(r).length?' · '+esc(catsOf(r).join(', ')):''}${r.sample?' · sample recipe':''}</p></div>${plate(r.ingredients,r.name)}</div><div class="dbody"><p class="lab" style="margin-top:0">Add to ${range()}</p><div class="days">${all().map(d=>`<button data-a="put" data-d="${d}" class="${meals(d).some(m=>m.r==r.id)?'on':''}" aria-label="Add to ${dayName(d)}">${fmt(dayAt(start,d),{weekday:'short'})}<br>${dayAt(start,d).getDate()}</button>`).join('')}</div><h3 class="grp">Ingredients</h3>${ing(r.ingredients,true)}${r.steps?`<h3 class="grp" style="margin-bottom:8px">Directions</h3><p class="prose">${esc(r.steps)}</p>`:''}</div>`)}
 /* keep=true shows each line as written; otherwise how the app reads it */
 function ing(text,keep){return'<ul class="ing">'+lines(text).map(l=>{const p=parseLine(l);if(!p)return'';if(p.head)return`<li class="hd">${esc(p.head)}</li>`;
   if(keep)return`<li style="display:block">${esc(l.trim())}</li>`;
@@ -409,12 +418,11 @@ function preview(){const t=$('f-ing').value;$('prev').innerHTML=t.trim()?`<p cla
 function toast(t,label,fn){const e=$('toast');clearTimeout(toastT);undo=fn||null;e.children[0].textContent=t;e.children[1].textContent=label||'OK';
   try{if(e.matches(':popover-open'))e.hidePopover();e.showPopover()}catch{}e.classList.add('on');toastT=setTimeout(hush,label?8000:4000)}
 function hush(){const e=$('toast');e.classList.remove('on');try{e.hidePopover()}catch{}}
-function openEd(r,draft){edit={id:r?.id||null,was:null};$('edt').textContent=r?'Edit recipe':'New recipe';$('eddel').hidden=!r;
-  const v=draft||{name:r?.name||'',cat:tidy(r?.category),serv:String(r?.servings||4),ing:r?.ingredients||'',steps:r?.steps||''};
+function openEd(r,draft){edit={id:r?.id||null,was:null,cats:draft?draft.cats||[]:r?[...catsOf(r)]:[]};$('edt').textContent=r?'Edit recipe':'New recipe';$('eddel').hidden=!r;
+  const v=draft||{name:r?.name||'',cat:'',serv:String(r?.servings||4),ing:r?.ingredients||'',steps:r?.steps||''};
   $('f-name').value=v.name;$('f-cat').value=v.cat||'';drawCats();$('f-serv').value=v.serv;$('f-ing').value=v.ing;$('f-steps').value=v.steps;
   $('err').textContent='';$('edx').textContent='Cancel';$('eds').disabled=false;$('eds').textContent='Save';preview();showScan(false);$('f-scan').value=v.scan||'';$('scanm').textContent='';$('unscan').hidden=true;showShot();$('shootb').disabled=false;$('shootb').textContent='Take or choose a photo';
   edit.was=draft?draft.was:JSON.stringify(form());$('ed').showModal();$('ed').scrollTop=0}
-/* tap a category instead of typing it; tapping the chosen one takes it off */
 /* ---- the text of a whole recipe, scanned or pasted, sorted into the form. Nothing is saved until the person taps Save. ---- */
 const IPHONE=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
 /* The picture is only shown, so that the phone's own text reader can copy from it */
@@ -467,8 +475,12 @@ function useScan(){
   $('f-scan').value='';showScan(false);preview();
   say((more?'Added below what was already there.':'Filled in below.')+' Check it against the recipe, then tap Save.'+(g.servings||more?'':' It does not say how many it serves, so set that too.'));
   $('unscan').hidden=false;unscan=()=>{$('unscan').hidden=true;$('f-name').value=before.name;$('f-serv').value=before.serv;$('f-ing').value=before.ing;$('f-steps').value=before.steps;$('f-scan').value=text;showScan(true);say('');preview()}}
-function drawCats(){const v=low(tidy($('f-cat').value));put('catb',[...CATS,...cats().filter(c=>!CATS.includes(c))].map(c=>`<button data-a="cat" data-k="${esc(c)}" aria-pressed="${low(c)==v}">${esc(c)}</button>`).join(''))}
-const form=()=>({scan:$('f-scan').value,name:$('f-name').value,cat:$('f-cat').value,serv:$('f-serv').value,ing:$('f-ing').value,steps:$('f-steps').value});
+/* tap to put a category on or take it off; anything typed is added with the button, or when saving */
+function drawCats(){const on=edit.cats.map(low),all=sortCats([...KNOWN,...cats(),...edit.cats]);
+  put('catb',SORTS.map(([t,is])=>{const g=all.filter(is);return g.length?`<p class="sub">${t}</p><div class="chips" role="group" aria-label="${t}">${g.map(c=>`<button data-a="cat" data-k="${esc(c)}" aria-pressed="${on.includes(low(c))}">${esc(c)}</button>`).join('')}</div>`:''}).join(''))}
+const withTyped=()=>{const used=cats();return sortCats([...edit.cats,...$('f-cat').value.split(',').map(t=>used.find(c=>low(c)==low(tidy(t)))||t)])};
+function addCat(){edit.cats=withTyped();$('f-cat').value='';drawCats()}
+const form=()=>({scan:$('f-scan').value,name:$('f-name').value,cat:$('f-cat').value,cats:edit?.cats||[],serv:$('f-serv').value,ing:$('f-ing').value,steps:$('f-steps').value});
 function shutEd(){edit=null;showShot();$('ed').close()}
 function tryCancel(){if(!edit)return;if(JSON.stringify(form())==edit.was||$('edx').textContent!='Cancel')return shutEd();
   $('edx').textContent='Discard changes';$('err').textContent='You have unsaved changes. Tap Save to keep them.'; $('ed').scrollTop=0}
@@ -478,9 +490,9 @@ async function saveEd(){
   if(!(serv>=1&&serv<=99)){bad('Servings needs to be a number from 1 to 99.');return $('f-serv').focus()}
   if(!lines(f.ing).some(l=>{const p=parseLine(l);return p&&!p.head})){bad('Add at least one ingredient, so the shopping list has something to add up.');return $('f-ing').focus()}
   if(!db||!gotRecipes)return bad(failed||'Still connecting. Try again in a moment.');
-  const old=edit.id&&R(edit.id),me=edit,id=edit.id||(edit.id=db.collection('recipes').doc().id),b=$('eds'),typed=tidy(f.cat),category=cats(recipes.filter(r=>r.id!=id)).find(c=>low(c)==low(typed))||typed;
+  const old=edit.id&&R(edit.id),me=edit,id=edit.id||(edit.id=db.collection('recipes').doc().id),b=$('eds'),categories=withTyped();
   b.disabled=true;b.textContent='Saving…';
-  try{await write(()=>db.doc('recipes/'+id).set({name,category,servings:serv,ingredients:f.ing.trim(),steps:f.steps.trim(),sample:!!old?.sample,created:old?.created||Date.now()}));
+  try{await write(()=>db.doc('recipes/'+id).set({name,categories,servings:serv,ingredients:f.ing.trim(),steps:f.steps.trim(),sample:!!old?.sample,created:old?.created||Date.now()}));
     if(edit==me){shutEd();toast('Saved '+name)}}
   catch(e){if(edit==me)bad('Not saved. Check your connection and tap Save again.')}
   b.disabled=false;b.textContent='Save'}
@@ -504,7 +516,7 @@ const acts={
   filts:b=>showFilters(b.dataset.id,$(b.dataset.id+'f').hidden),
   filt:b=>{const{id,i,k}=b.dataset,f=F[id];if(i=='cat')f.cat=f.cat.includes(k)?f.cat.filter(c=>c!=k):[...f.cat,k];else f[i]=f[i]==k?'':k;redraw(id)},
   nofilt:b=>{F[b.dataset.id]=blank();redraw(b.dataset.id);$(b.dataset.id+'b').focus()},
-  cat:b=>{const c=b.dataset.k;$('f-cat').value=low(tidy($('f-cat').value))==low(c)?'':c;drawCats()},
+  cat:b=>{const c=b.dataset.k,has=edit.cats.some(x=>low(x)==low(c));edit.cats=has?edit.cats.filter(x=>low(x)!=low(c)):sortCats([...edit.cats,c]);drawCats()},addcat:()=>{addCat();$('f-cat').focus()},
   add:b=>{pickDay=+b.dataset.d;$('pfind').value='';F.pfind=blank();showFilters('pfind',false);$('pickt').textContent='Add to '+dayName(pickDay,'short');drawPick();$('pick').showModal();$('pick').scrollTop=0},
   choose:b=>{if(addMeal(pickDay,b.dataset.id))$('pick').close()},put:b=>addMeal(+b.dataset.d,viewing),
   rm:b=>{const[p,d]=spot(+b.dataset.d);if(!can(p))return;const i=+b.dataset.i,[m]=p.data.days[d].splice(i,1);save(p,day(p,d));toast('Removed '+(R(m.r)?.name||'recipe'),'Undo',()=>{((p.data.days??={})[d]??=[]).splice(i,0,m);save(p,day(p,d))})},
@@ -528,7 +540,7 @@ async function useDates(){
     try{const was=await db.doc(l.path).get();if(!was.exists&&!l.dirty&&!l.busy&&!Object.keys(l.data).length){l.data=clone(old);save(l)}}catch{toast('Your ticks and added items stayed on the old dates.')}}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)acts[b.dataset.a](b)});
 $('toast').children[1].onclick=()=>{const f=undo;undo=null;hush();f?.()};
-$('find').oninput=draw;$('pfind').oninput=drawPick;$('f-ing').oninput=preview;$('f-cat').oninput=drawCats;
+$('find').oninput=draw;$('pfind').oninput=drawPick;$('f-ing').oninput=preview;$('f-cat').onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing){e.preventDefault();addCat()}};
 $('d-n').oninput=()=>{const v=read();if(v)$('d-b').value=iso(dayAt(v[0],v[1]-1));say()};$('d-a').onchange=()=>{if($('d-a').value)showDates($('d-a').value,$('d-n').value)};
 $('d-b').onchange=()=>{const a=$('d-a').value,b=$('d-b').value;if(!a||!b)return;const n=gap(a,b)+1;$('d-n').value=n;say()};
 $('f-shot').onchange=()=>{const f=$('f-shot').files[0];$('f-shot').value='';if(f)readShot(f)};
