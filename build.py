@@ -6,7 +6,7 @@ import re
 s,k=re.subn(r'<meta name="claude:search"[^>]*>\n','',s); assert k==1
 r('content="width=device-width,initial-scale=1">','''content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#ffd43a" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#4a3500" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#08301c">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="DN Recipes"><meta name="apple-mobile-web-app-capable" content="yes">''')
 r('[hidden]{display:none!important}','''[hidden]{display:none!important}

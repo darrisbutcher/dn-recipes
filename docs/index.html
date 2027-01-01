@@ -3,16 +3,17 @@
 <title>DN Recipes</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#ffd43a" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#4a3500" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#08301c">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="DN Recipes"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1110);--ink:light-dark(#2d1210,#fbeee6);--soft:light-dark(#6f5450,#c9aca4);--line:light-dark(#eadfda,#402b28);--top:light-dark(#ffd43a,#4a3500);--topink:light-dark(#2d1210,#ffe58a);--field:light-dark(#fff6d6,#2b1c19);--red:light-dark(#cf2c1c,#ff7a63);--onred:light-dark(#fff,#2a0905);--plate:light-dark(#fff,#f3e6dc);--shade:light-dark(#e9dcd3,#7a625a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* One dark green look, day and night. --red is the highlight color (bright green), a name kept from the first design. */
+:root{color-scheme:dark;--bg:#03130b;--ink:#fff;--soft:#c3d6cb;--edge:#1fc770;--line:#0d5c33;--top:#08301c;--topink:#fff;--field:#0a3d23;--red:#1aff80;--onred:#02150b;--plate:#e6fff1;--shade:#9fd8b8}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+html{background:var(--bg)}body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 40%,#0a3d23,var(--bg) 78%)}
+body{color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 h1,h2,h3{font-family:Gabarito,Figtree,system-ui,sans-serif;line-height:1.08;margin:0;overflow-wrap:anywhere}
 h1{font-size:38px;font-weight:800}h2{font-size:30px;font-weight:800}h3{font-size:20px;font-weight:700}
 p{margin:0}button,input,textarea{font:inherit;color:inherit}
@@ -34,7 +35,7 @@ nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(
 nav .wrap{display:grid;grid-template-columns:repeat(3,1fr);padding-block:4px}
 nav button{display:grid;justify-items:center;gap:1px;font-size:13px;min-height:54px;color:var(--soft)}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-nav [aria-current=page]{color:var(--red)}
+nav [aria-current=page]{color:var(--ink)}nav [aria-current=page] svg{color:var(--red)}
 ul{list-style:none;margin:0;padding:0}
 .card{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:center;width:100%;text-align:start;padding:12px 0;border-radius:0;border-bottom:1px solid var(--line);font-weight:400}
 .card svg{width:84px;height:84px}
@@ -48,7 +49,7 @@ ul{list-style:none;margin:0;padding:0}
 .grp{margin:24px 0 2px}
 .item{display:flex;align-items:center;border-bottom:1px solid var(--line)}
 .tick{flex:1;display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;text-align:start;padding:10px 0;font-weight:400;border-radius:0}
-.tick i{width:28px;height:28px;border:2px solid var(--soft);border-radius:9px;display:grid;place-items:center}
+.tick i{width:28px;height:28px;border:2px solid var(--edge);border-radius:9px;display:grid;place-items:center}
 .tick b{font-weight:600;font-size:17px;overflow-wrap:anywhere}.tick small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
 .tick .amt{font-weight:700;text-align:end;max-width:42vw}
 .tick[aria-checked=true] i{background:var(--red);border-color:var(--red)}
@@ -62,7 +63,8 @@ ul{list-style:none;margin:0;padding:0}
 .none{text-align:center;padding:44px 8px;display:grid;gap:14px;justify-items:center}.none svg{width:170px;height:170px}
 .none p{max-width:34ch}
 dialog{border:0;padding:0;color:var(--ink);background:var(--bg);width:100%;max-width:720px;height:100%;max-height:100%;margin:0 auto;overscroll-behavior:contain}
-dialog::backdrop{background:#1b1110aa}
+::placeholder{color:var(--soft);opacity:1}
+dialog::backdrop{background:#010a05cc}
 .dtop{position:sticky;top:0;background:var(--top);color:var(--topink);display:flex;justify-content:space-between;align-items:center;padding:8px 12px;z-index:2;gap:8px}
 .dbody{padding:16px 16px 60px}
 .hero{display:grid;grid-template-columns:1fr 132px;gap:14px;align-items:center;background:var(--top);color:var(--topink);padding:8px 16px 22px}.hero svg{width:132px;height:132px}
@@ -72,7 +74,7 @@ dialog::backdrop{background:#1b1110aa}
 input[type=date]{-webkit-appearance:none;appearance:none;max-width:260px;display:block}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.days button{padding:6px 0;font-size:14px;line-height:1.25;background:var(--field)}.days button.on{background:var(--red);color:var(--onred)}
 #err{color:var(--red);font-weight:600;min-height:24px;margin-top:10px}
-#toast{position:fixed;left:16px;right:16px;bottom:82px;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border:0;border-radius:14px;padding:6px 8px 6px 16px;display:none;align-items:center;justify-content:space-between;gap:10px;min-height:52px;z-index:20;inset-block-start:auto;width:auto;height:auto;overflow:visible}
+#toast{position:fixed;left:16px;right:16px;bottom:82px;max-width:520px;margin:auto;background:#3df08f;color:var(--bg);border:0;border-radius:14px;padding:6px 8px 6px 16px;display:none;align-items:center;justify-content:space-between;gap:10px;min-height:52px;z-index:20;inset-block-start:auto;width:auto;height:auto;overflow:visible}
 #toast.on{display:flex}#toast button{color:inherit;text-decoration:underline}
 #net{background:var(--red);color:var(--onred);padding:10px 16px;text-align:center;font-weight:600}
 [hidden]{display:none!important}
