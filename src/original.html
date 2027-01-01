@@ -353,7 +353,7 @@ async function delEd(){const r=R(edit.id);if(!r)return;const{id,...body}=clone(r
   try{await write(()=>db.doc('recipes/'+id).delete());viewing=null;$('view').close();shutEd();
     toast('Deleted '+r.name,'Undo',()=>write(()=>db.doc('recipes/'+id).set(body)).catch(()=>toast('Could not bring it back. Try adding it again.')))}
   catch(e){$('err').textContent='Not deleted. Check your connection and try again.';$('ed').scrollTop=0}}
-function addMeal(d,id){const[o,w]=spot(d);if(!can(o))return false;const r=R(id);((o.data.days??={})[w]??=[]).push({r:id,s:r.servings||4});save(o);toast(`${r.name} added to ${dayName(d)}`);return true}
+function addMeal(d,id){const[o,w]=spot(d);if(!can(o))return false;const r=R(id);((o.data.days??={})[w]??=[]).push({r:id,s:r.servings||4});save(o,day(o,w));toast(`${r.name} added to ${dayName(d)}`);return true}
 function drawPick(){const rs=recipes.filter(r=>match(r,$('pfind').value));$('pickb').innerHTML=rs.length?cards(rs,'choose'):none(recipes.length?'No match':'No recipes yet',recipes.length?'Try another word.':'Add a recipe first, then put it on a day.',recipes.length?'':'<button class="go" data-a="new">Add a recipe</button>')}
 function go(t){tab=t;draw();scrollTo(0,0)}
 const acts={
@@ -366,13 +366,13 @@ const acts={
   setdates:useDates,
   add:b=>{pickDay=+b.dataset.d;$('pfind').value='';$('pickt').textContent='Add to '+dayName(pickDay,'short');drawPick();$('pick').showModal();$('pick').scrollTop=0},
   choose:b=>{if(addMeal(pickDay,b.dataset.id))$('pick').close()},put:b=>addMeal(+b.dataset.d,viewing),
-  rm:b=>{const[p,d]=spot(+b.dataset.d);if(!can(p))return;const i=+b.dataset.i,[m]=p.data.days[d].splice(i,1);save(p);toast('Removed '+(R(m.r)?.name||'recipe'),'Undo',()=>{((p.data.days??={})[d]??=[]).splice(i,0,m);save(p)})},
+  rm:b=>{const[p,d]=spot(+b.dataset.d);if(!can(p))return;const i=+b.dataset.i,[m]=p.data.days[d].splice(i,1);save(p,day(p,d));toast('Removed '+(R(m.r)?.name||'recipe'),'Undo',()=>{((p.data.days??={})[d]??=[]).splice(i,0,m);save(p,day(p,d))})},
   less:b=>step(b,-1),more:b=>step(b,1),
-  tick:b=>{if(!can(list))return;const i=shopping().find(x=>x.key==b.dataset.k);if(!i)return;const on=ticked(i);list.data.checked=(list.data.checked||[]).filter(c=>c.k!=i.key);if(!on)list.data.checked.push({k:i.key,a:i.amount});save(list)},
-  unx:b=>{if(!can(list))return;const o=list,was=o.data.extras;o.data.extras=was.filter(x=>parseLine(x.t)?.key!=b.dataset.k);save(o);toast('Removed the one you added','Undo',()=>{o.data.extras=was;save(o)})},
-  untick:()=>{if(!can(list))return;const o=list,was=o.data.checked;o.data.checked=[];save(o);toast('Everything unticked','Undo',()=>{o.data.checked=was;save(o)})},
+  tick:b=>{if(!can(list))return;const i=shopping().find(x=>x.key==b.dataset.k);if(!i)return;const on=ticked(i);const was=list.data.checked||[],c={k:i.key,a:i.amount};list.data.checked=on?was.filter(c=>c.k!=i.key):[...was,c];save(list,{checked:on?Cloud.less(...was.filter(c=>c.k==i.key)):Cloud.plus(c)})},
+  unx:b=>{if(!can(list))return;const o=list,mine=x=>parseLine(x.t)?.key==b.dataset.k,gone=o.data.extras.filter(mine);if(!gone.length)return;o.data.extras=o.data.extras.filter(x=>!mine(x));save(o,{extras:Cloud.less(...gone)});toast('Removed the one you added','Undo',()=>{(o.data.extras??=[]).push(...gone);save(o,{extras:Cloud.plus(...gone)})})},
+  untick:()=>{if(!can(list))return;const o=list,was=o.data.checked;o.data.checked=[];save(o,{checked:[]});toast('Everything unticked','Undo',()=>{if(!was?.length)return;(o.data.checked??=[]).push(...was);save(o,{checked:Cloud.plus(...was)})})},
   copy:async()=>{const it=shopping();try{await navigator.clipboard.writeText(it.map(i=>i.name+(i.amount?': '+i.amount:'')).join('\n'));toast('List copied')}catch{toast('Copying is blocked here')}}};
-function step(b,n){const[o,w]=spot(+b.dataset.d);if(!can(o))return;const m=o.data.days[w][b.dataset.i];m.s=Math.min(99,Math.max(1,m.s+n));save(o)}
+function step(b,n){const[o,w]=spot(+b.dataset.d);if(!can(o))return;const m=o.data.days[w][b.dataset.i];m.s=Math.min(99,Math.max(1,m.s+n));save(o,day(o,w))}
 /* the three fields always agree: days or first day moves the last day, last day changes the count */
 function showDates(a,n){n=Math.min(MAX,Math.max(1,Math.round(n)||1));$('d-a').value=a;$('d-n').value=n;$('d-b').value=iso(dayAt(a,n-1));say()}
 function read(){const a=$('d-a').value,n=+$('d-n').value;return a&&Number.isInteger(n)&&n>=1&&n<=MAX?[a,n]:null}
@@ -392,7 +392,7 @@ $('d-n').oninput=()=>{const v=read();if(v)$('d-b').value=iso(dayAt(v[0],v[1]-1))
 $('d-b').onchange=()=>{const a=$('d-a').value,b=$('d-b').value;if(!a||!b)return;const n=gap(a,b)+1;$('d-n').value=n;say()};
 $('view').addEventListener('close',()=>viewing=null);
 $('ed').addEventListener('cancel',e=>{e.preventDefault();tryCancel()});
-$('addf').onsubmit=e=>{e.preventDefault();const t=$('extra').value.trim();if(!t||!can(list))return;if(!parseLine(t)||parseLine(t).head)return toast('Type an item name.');(list.data.extras??=[]).push({t});$('extra').value='';save(list)};
+$('addf').onsubmit=e=>{e.preventDefault();const t=$('extra').value.trim();if(!t||!can(list))return;if(!parseLine(t)||parseLine(t).head)return toast('Type an item name.');const x={t,i:crypto.randomUUID()};(list.data.extras??=[]).push(x);$('extra').value='';save(list,{extras:Cloud.plus(x)})};
 
 /* ---- start ---- */
 async function boot(s){
