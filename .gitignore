@@ -1,0 +1,4 @@
+node_modules/
+testsite/
+*.log
+*backup*.json

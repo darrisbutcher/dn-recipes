@@ -1,0 +1,49 @@
+/* Connects the app to Firebase: sign-in, and a small database object that keeps everything under users/<account>/ */
+import {initializeApp} from 'firebase/app';
+import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,onAuthStateChanged,signInWithCredential,OAuthProvider,signOut,connectAuthEmulator} from 'firebase/auth';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,onSnapshot,setDoc,deleteDoc,getDoc,getDocFromCache,getDocs,getDocsFromServer,writeBatch,connectFirestoreEmulator} from 'firebase/firestore';
+
+const hex=b=>b.toString(16).padStart(2,'0'),rand=()=>[...crypto.getRandomValues(new Uint8Array(24))].map(hex).join('');
+
+export function connect(config,emulator){
+  const app=initializeApp(config);
+  const auth=initializeAuth(app,{persistence:[indexedDBLocalPersistence,browserLocalPersistence]});
+  const fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+  if(emulator){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(fs,'127.0.0.1',8080)}
+  const snap=s=>({id:s.id,exists:s.exists(),data:()=>s.data(),metadata:s.metadata});
+  const live={includeMetadataChanges:true};
+  /* A write is stored on the device at once and sent when there is a connection, so without one there is nothing to wait for.
+     A refusal that arrives after we stopped waiting goes to onRefused. */
+  function sent(p,onRefused){let waiting=true;
+    const t=new Promise(r=>setTimeout(r,navigator.onLine?4000:0)).then(()=>{waiting=false});
+    p.catch(e=>{if(!waiting)onRefused(e)});
+    return Promise.race([p,t])}
+  return{
+    onUser:f=>onAuthStateChanged(auth,f),
+    /* Google sign-in as a plain page visit: go to Google, come back with a signed token in the address. No pop-up window,
+       because those are unreliable in iPhone Home Screen apps. */
+    async toGoogle(clientId){
+      const raw=rand(),state=rand();localStorage.setItem('dn-signin',JSON.stringify({raw,state,at:Date.now()}));
+      const nonce=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)))].map(hex).join('');
+      location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:clientId,redirect_uri:location.origin+location.pathname,response_type:'id_token',scope:'openid email',prompt:'select_account',nonce,state}))},
+    /* Returns false when this is not a return from Google. Only accepts an answer to a question this device just asked. */
+    async fromGoogle(){
+      const h=new URLSearchParams(location.hash.slice(1));if(!h.has('id_token')&&!h.has('error'))return false;
+      history.replaceState(null,'',location.pathname+location.search);
+      let mine=null;try{mine=JSON.parse(localStorage.getItem('dn-signin'))}catch{}localStorage.removeItem('dn-signin');
+      if(h.has('error'))throw{code:h.get('error')};
+      if(!mine||h.get('state')!==mine.state||Date.now()-mine.at>9e5)throw{code:'stale'};
+      await signInWithCredential(auth,new OAuthProvider('google.com').credential({idToken:h.get('id_token'),rawNonce:mine.raw}));return true},
+    signedIn:()=>!!auth.currentUser,
+    signOut:()=>signOut(auth),
+    database(uid,onRefused){
+      const root='users/'+uid+'/',d=p=>doc(fs,root+p);
+      return{
+        doc:p=>({onSnapshot:(f,bad)=>onSnapshot(d(p),live,s=>f(snap(s)),bad),set:v=>sent(setDoc(d(p),v),onRefused),delete:()=>sent(deleteDoc(d(p)),onRefused),get:()=>getDoc(d(p)).then(snap),
+          /* true when this device has already heard from the server about this document, even that it does not exist */
+          known:()=>getDocFromCache(d(p)).then(()=>true,()=>false)}),
+        collection:p=>({doc:()=>({id:doc(collection(fs,root+p)).id}),
+          onSnapshot:(f,bad)=>onSnapshot(collection(fs,root+p),live,q=>f({size:q.size,metadata:q.metadata,docs:q.docs.map(snap)}),bad),
+          all:()=>(navigator.onLine?getDocsFromServer:getDocs)(collection(fs,root+p)).then(q=>q.docs.map(snap))}),
+        /* entries: [[path, data]] */
+        async putAll(entries){for(let i=0;i<entries.length;i+=400){const b=writeBatch(fs);for(const[p,v]of entries.slice(i,i+400))b.set(d(p),v);await sent(b.commit(),onRefused)}}}}}}

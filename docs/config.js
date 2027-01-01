@@ -1,0 +1,4 @@
+/* Where the app keeps its data. These values are meant to be public: sign-in and the database rules protect the recipes. */
+window.FIREBASE_CONFIG={apiKey:"AIzaSyDpX9AcN_GBQI76R_TOsGpJRNm-FV78EmM",authDomain:"dn-recipes.firebaseapp.com",projectId:"dn-recipes",storageBucket:"dn-recipes.firebasestorage.app",messagingSenderId:"1042595498935",appId:"1:1042595498935:web:920ccbf716fbd37e393632"};
+/* The public name Google knows this app by. */
+window.GOOGLE_CLIENT_ID="1042595498935-hgodnfdsm0lknis3k4l9jauomgpieod9.apps.googleusercontent.com";
