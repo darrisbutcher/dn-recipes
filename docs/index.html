@@ -80,6 +80,7 @@ header,#net{padding-top:max(22px,env(safe-area-inset-top))}#net{padding-top:max(
 nav{padding-bottom:env(safe-area-inset-bottom)}main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}#toast{bottom:calc(82px + env(safe-area-inset-bottom))}
 body:not(.in)>nav,body:not(.in)>section:not(#p-sign),body.in>#p-sign{display:none}
 #signf{max-width:420px;padding-top:20px}#signf .go{width:100%;margin-top:20px}
+#inv:not(:empty){padding-top:14px}.inv{background:var(--field);border-radius:14px;padding:12px 14px;overflow-wrap:anywhere}.inv .row{margin-top:8px;flex-wrap:wrap}.inv+.inv{margin-top:8px}#shm{font-weight:600;margin-top:12px;overflow-wrap:anywhere}#shl li{border-bottom:1px solid var(--line)}#shl span{overflow-wrap:anywhere}#shm a{color:var(--red);display:inline-block;padding:10px 0}
 #signm,#acctm{font-weight:600;min-height:24px;margin-top:12px}
 .acts{display:grid;gap:10px;margin-top:20px}.foot{padding:20px 0;text-align:center}
 @media(min-width:760px){dialog{height:auto;min-height:60%;max-height:92%;margin:auto;border-radius:20px}}
@@ -89,12 +90,13 @@ body:not(.in)>nav,body:not(.in)>section:not(#p-sign),body.in>#p-sign{display:non
 <section id="p-sign">
 <header><div class="wrap"><h1>DN Recipes</h1><p>Your recipes, plans and shopping lists, on every device you sign in on.</p></div></header>
 <main class="wrap"><p id="signw" class="soft" style="padding:32px 0;text-align:center">Opening your recipes…</p>
-<div id="signf" hidden><h2>Sign in</h2><p class="soft" style="margin-top:8px">Use your Google account to open your recipes.</p>
+<div id="signf" hidden><h2>Sign in</h2><p class="soft" style="margin-top:8px">Use your Google account to open your recipes. If someone invited you, use the account they invited.</p>
 <button class="go" id="signb" data-a="google">Sign in with Google</button><p id="signm" role="alert"></p></div></main></section>
 
 <section id="p-recipes">
 <header><div class="wrap"><div class="row"><h1 class="fill">Recipes</h1><button class="go" data-a="new">Add recipe</button></div>
 <div class="row"><input id="find" class="fill" type="search" placeholder="Name or ingredient" aria-label="Search recipes by name, ingredient or category" autocomplete="off"><button class="ghost" id="findb" data-a="filts" data-id="find" aria-expanded="false" aria-controls="findf">Filters</button></div><div id="findf" class="filt" hidden></div></div></header>
+<div class="wrap" id="inv"></div>
 <main class="wrap" id="recipes"></main></section>
 
 <section id="p-week" hidden>
@@ -123,8 +125,10 @@ body:not(.in)>nav,body:not(.in)>section:not(#p-sign),body.in>#p-sign{display:non
 <label for="d-a">First day</label><input id="d-a" type="date"><label for="d-b">Last day</label><input id="d-b" type="date">
 <p id="d-msg" role="status" style="margin-top:20px;font-weight:600"></p><p class="soft" style="margin-top:8px">Recipes stay on their dates, so changing this never removes a meal.</p></div></dialog>
 
-<dialog id="acct" aria-labelledby="acctt"><div class="dtop"><h3 id="acctt">Account and backup</h3><button data-a="close">Close</button></div><div class="dbody">
+<dialog id="acct" aria-labelledby="acctt"><div class="dtop"><h3 id="acctt">Account and sharing</h3><button data-a="close">Close</button></div><div class="dbody">
 <p class="soft">Signed in as</p><p id="acctw" style="font-weight:600;overflow-wrap:anywhere"></p>
+<h3 class="grp">Sharing</h3><div id="shb"></div>
+<form id="shf"><label for="sh-e">Invite someone by their Google email</label><div class="row"><input id="sh-e" class="fill" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com"><button class="go" id="shi">Invite</button></div></form><div id="shm" role="status"></div>
 <h3 class="grp">Backup</h3><p class="soft">A backup is one file with all your recipes, plans and lists. Loading one adds what is in it. Where you already have the same recipe or dates, the backup replaces them.</p>
 <div class="acts"><button class="ghost" data-a="backup">Save a backup file</button><button class="ghost" data-a="restore">Load a backup file</button></div><input id="bfile" type="file" accept=".json,application/json" hidden aria-label="Backup file">
 <p id="acctm" role="status"></p><p style="margin-top:24px"><button class="link" data-a="out">Sign out</button></p></div></dialog>
@@ -285,14 +289,16 @@ function live(path){
     else if(!o.ready&&!t)t=setTimeout(async()=>{const k=await db.doc(path).known();o.seen=true;o.ready||=k;draw()},navigator.onLine?2500:0);
     o.data=clone(s.data()||{});if(o==set&&follow)home();draw()},lost);
   return o}
-function save(o){draw();return db.doc(o.path).set(clone(o.data)).catch(refused)}
+/* part: only what changed, so someone else's change to the rest of the document is kept */
+function save(o,part){draw();const d=db.doc(o.path);return(part?d.merge(part):d.set(clone(o.data))).catch(refused)}
+const day=(o,w)=>({days:{[w]:clone(o.data.days[w])}});
 async function write(f){try{return await f()}catch(e){if(e?.code!='unavailable')throw e;await new Promise(r=>setTimeout(r,600+Math.random()*600));return f()}}
 const can=o=>{if(o?.ready)return true;toast(failed==OFF?'You are offline, and this device has not seen these dates yet. Connect once to change them.':failed||'Still loading your saved plan. Try again in a moment.');return false};
 const net=t=>{failed=t;$('net').textContent=t;$('net').hidden=!t;draw()};
 const online=()=>{clearTimeout(slowT);slowT=0;if(failed&&(failed!=OFF||navigator.onLine))net('')};
 const OFF='You are offline. Changes are kept on this device and sent when you are back.';
 const refused=()=>toast('That change was not saved. Check your connection and try again.');
-const lost=e=>{clearTimeout(slowT);net(e?.code=='permission-denied'?'The database refused this account. Its rules may not be set up yet.':'Lost the connection to your saved recipes. Close this page and open it again.')};
+const lost=e=>{if(away()&&e?.code=='permission-denied')return leave();clearTimeout(slowT);net(e?.code=='permission-denied'?'The database refused this account. Its rules may not be set up yet.':'Lost the connection to your saved recipes. Close this page and open it again.')};
 /* Meals are stored by date, in one document per calendar week (weeks/<its Sunday>, days 0-6), so a plan of any length just reads the weeks it touches. */
 const docs=new Map,MAX=62;
 function doc(path){let o=docs.get(path);if(o)docs.delete(path);else o=live(path);docs.set(path,o);return o}
@@ -365,7 +371,7 @@ function draw(){
   document.querySelectorAll('nav button').forEach(b=>b.dataset.t==tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const wait=`<p class="soft" style="padding:32px 0;text-align:center">${failed?'Nothing to show until your saved recipes can be reached.':'Opening your recipes…'}</p>`;
   drawFilters('find');
-  put('recipes',(!gotRecipes?wait:!recipes.length?none('No recipes yet','Type one in, or paste the ingredient list from anywhere.','<button class="go" data-a="new">Add your first recipe</button>'):found('find','open'))+(gotRecipes?'<p class="foot"><button class="link" data-a="acct">Account and backup</button></p>':''));
+  put('recipes',(!gotRecipes?wait:!recipes.length?none('No recipes yet','Type one in, or paste the ingredient list from anywhere.','<button class="go" data-a="new">Add your first recipe</button>'):found('find','open'))+(gotRecipes?'<p class="foot"><button class="link" data-a="acct">Account and sharing</button></p>':''));
   document.querySelectorAll('.wk').forEach(e=>e.textContent=range());
   const to=gap(iso(new Date),start),rel=len+(len==1?' day':' days')+(to>0?', starts '+(to==1?'tomorrow':'in '+to+' days'):to+len<=0?', finished':''),[ca,cn]=current();
   document.querySelector('.rel').innerHTML=rel+(ca==start&&cn==len?'':' <button class="link" data-a="now" style="min-height:24px;color:inherit;text-decoration:underline">Back to current plan</button>');
@@ -418,7 +424,7 @@ async function delEd(){const r=R(edit.id);if(!r)return;const{id,...body}=clone(r
   try{await write(()=>db.doc('recipes/'+id).delete());viewing=null;$('view').close();shutEd();
     toast('Deleted '+r.name,'Undo',()=>write(()=>db.doc('recipes/'+id).set(body)).catch(()=>toast('Could not bring it back. Try adding it again.')))}
   catch(e){$('err').textContent='Not deleted. Check your connection and try again.';$('ed').scrollTop=0}}
-function addMeal(d,id){const[o,w]=spot(d);if(!can(o))return false;const r=R(id);((o.data.days??={})[w]??=[]).push({r:id,s:r.servings||4});save(o);toast(`${r.name} added to ${dayName(d)}`);return true}
+function addMeal(d,id){const[o,w]=spot(d);if(!can(o))return false;const r=R(id);((o.data.days??={})[w]??=[]).push({r:id,s:r.servings||4});save(o,day(o,w));toast(`${r.name} added to ${dayName(d)}`);return true}
 function drawPick(){drawFilters('pfind');$('pfindb').hidden=!recipes.length;put('pickb',recipes.length?found('pfind','choose'):none('No recipes yet','Add a recipe first, then put it on a day.','<button class="go" data-a="new">Add a recipe</button>'))}
 const redraw=w=>w=='find'?draw():drawPick();
 function showFilters(w,on){$(w+'f').hidden=!on;$(w+'b').setAttribute('aria-expanded',on)}
@@ -437,16 +443,16 @@ const acts={
   cat:b=>{const c=b.dataset.k;$('f-cat').value=low(tidy($('f-cat').value))==low(c)?'':c;drawCats()},
   add:b=>{pickDay=+b.dataset.d;$('pfind').value='';F.pfind=blank();showFilters('pfind',false);$('pickt').textContent='Add to '+dayName(pickDay,'short');drawPick();$('pick').showModal();$('pick').scrollTop=0},
   choose:b=>{if(addMeal(pickDay,b.dataset.id))$('pick').close()},put:b=>addMeal(+b.dataset.d,viewing),
-  rm:b=>{const[p,d]=spot(+b.dataset.d);if(!can(p))return;const i=+b.dataset.i,[m]=p.data.days[d].splice(i,1);save(p);toast('Removed '+(R(m.r)?.name||'recipe'),'Undo',()=>{((p.data.days??={})[d]??=[]).splice(i,0,m);save(p)})},
+  rm:b=>{const[p,d]=spot(+b.dataset.d);if(!can(p))return;const i=+b.dataset.i,[m]=p.data.days[d].splice(i,1);save(p,day(p,d));toast('Removed '+(R(m.r)?.name||'recipe'),'Undo',()=>{((p.data.days??={})[d]??=[]).splice(i,0,m);save(p,day(p,d))})},
   less:b=>step(b,-1),more:b=>step(b,1),
-  tick:b=>{if(!can(list))return;const i=shopping().find(x=>x.key==b.dataset.k);if(!i)return;const on=ticked(i);list.data.checked=(list.data.checked||[]).filter(c=>c.k!=i.key);if(!on)list.data.checked.push({k:i.key,a:i.amount});save(list)},
-  unx:b=>{if(!can(list))return;const o=list,was=o.data.extras;o.data.extras=was.filter(x=>parseLine(x.t)?.key!=b.dataset.k);save(o);toast('Removed the one you added','Undo',()=>{o.data.extras=was;save(o)})},
-  untick:()=>{if(!can(list))return;const o=list,was=o.data.checked;o.data.checked=[];save(o);toast('Everything unticked','Undo',()=>{o.data.checked=was;save(o)})},
+  tick:b=>{if(!can(list))return;const i=shopping().find(x=>x.key==b.dataset.k);if(!i)return;const on=ticked(i);const was=list.data.checked||[],c={k:i.key,a:i.amount};list.data.checked=on?was.filter(c=>c.k!=i.key):[...was,c];save(list,{checked:on?Cloud.less(...was.filter(c=>c.k==i.key)):Cloud.plus(c)})},
+  unx:b=>{if(!can(list))return;const o=list,mine=x=>parseLine(x.t)?.key==b.dataset.k,gone=o.data.extras.filter(mine);if(!gone.length)return;o.data.extras=o.data.extras.filter(x=>!mine(x));save(o,{extras:Cloud.less(...gone)});toast('Removed the one you added','Undo',()=>{(o.data.extras??=[]).push(...gone);save(o,{extras:Cloud.plus(...gone)})})},
+  untick:()=>{if(!can(list))return;const o=list,was=o.data.checked;o.data.checked=[];save(o,{checked:[]});toast('Everything unticked','Undo',()=>{if(!was?.length)return;(o.data.checked??=[]).push(...was);save(o,{checked:Cloud.plus(...was)})})},
   copy:async()=>{const it=shopping();try{await navigator.clipboard.writeText(it.map(i=>i.name+(i.amount?': '+i.amount:'')).join('\n'));toast('List copied')}catch{toast('Copying is blocked here')}}};
 Object.assign(acts,{
   google:async()=>{const b=$('signb');if(!navigator.onLine){$('signm').textContent='You are offline. Connect, then sign in.';return}
     b.disabled=true;$('signm').textContent='';try{await cloud.toGoogle(window.GOOGLE_CLIENT_ID)}catch(e){$('signm').textContent=why(e);b.disabled=false}},
-  acct:()=>{$('acctw').textContent=user.email;$('acctm').textContent='';$('acct').showModal()},
+  acct:()=>{$('acctw').textContent=user.email;$('acctm').textContent='';$('shm').textContent='';$('acct').showModal()},
   out:async()=>{await cloud.signOut();location.reload()},
   backup:async()=>{try{
       const docs={};for(const c of KINDS)for(const d of await db.collection(c).all())docs[c+'/'+d.id]=d.data();
@@ -470,10 +476,50 @@ $('bfile').onchange=async()=>{const f=$('bfile').files[0];$('bfile').value='';if
   try{all=readBackup(await f.text());if(!all.length)throw 0}catch{$('acctm').textContent='That file is not a DN Recipes backup.';return}
   const n=all.filter(x=>x[0].startsWith('recipes/')).length;
   try{await db.putAll(all);$('acctm').textContent=`Loaded ${n} recipe${n==1?'':'s'}, with any plans and lists in the file.`}catch{$('acctm').textContent='The backup was not loaded. Check your connection and try again.'}};
+/* ---- sharing: each account has its own recipes, and can open those of anyone who invited it ---- */
+let box=null,people=[],offers=[],sharing=null;
+const away=()=>!!box&&box.uid!=user.uid,BOX=()=>'dn-open-'+user.uid,HID=()=>'dn-hide-'+user.uid;
+const stored=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+/* Changing whose recipes are open starts the page again, so nothing from the last one is left on screen. Unsent changes are kept. */
+function openBox(b){if(b)localStorage.setItem(BOX(),JSON.stringify(b));else localStorage.removeItem(BOX());location.reload()}
+let left=false;
+function leave(){if(left)return;left=true;sessionStorage.setItem('dn-note',box.owner+' is no longer sharing with you. These are your own recipes.');openBox(null)}
+function share(){
+  const b=stored(BOX(),null);box=b?.uid&&b.uid!=user.uid?b:{uid:user.uid};
+  const note=sessionStorage.getItem('dn-note');if(note){sessionStorage.removeItem('dn-note');toast(note)}
+  sharing=cloud.sharing(user.uid,user.email,()=>{$('shm').textContent='That change was not saved. Try again.'});
+  sharing.invited(l=>{people=l;drawShare()},()=>{});
+  sharing.offers((l,cached)=>{offers=l.filter(o=>o.uid!=user.uid);if(away()&&!cached&&!offers.some(o=>o.uid==box.uid))return leave();drawShare()},()=>{});
+  drawShare()}
+function drawShare(){
+  const hid=stored(HID(),[]),open=o=>`<button class="ghost" data-a="openbox" data-id="${esc(o.uid)}">Open their recipes</button>`,others=offers.filter(o=>o.uid!=box.uid);
+  put('inv',(away()?`<div class="inv">You are in the recipes of <b>${esc(box.owner)}</b>. Changes you make show up for them too.<div class="row"><button class="link" data-a="mybox">Go to my own</button></div></div>`:'')+
+    others.filter(o=>!hid.includes(o.uid)).map(o=>`<div class="inv"><b>${esc(o.owner)}</b> shared their recipes, plans and shopping lists with you.<div class="row"><button class="go" data-a="openbox" data-id="${esc(o.uid)}">Open them</button><button class="link" data-a="hidebox" data-id="${esc(o.uid)}">Not now</button></div></div>`).join(''));
+  put('shb',(away()?`<p>You are in the recipes of <b style="overflow-wrap:anywhere">${esc(box.owner)}</b>. A backup saved or loaded now is for those.</p><div class="acts"><button class="ghost" data-a="mybox">Go to my own recipes</button></div>`:
+      '<p class="soft">People you invite sign in with their own Google account. They can see and change all your recipes, plans and shopping lists.</p>'+(people.length?'<ul id="shl">'+people.map(e=>`<li class="row"><span class="fill">${esc(e)}</span><button class="link" data-a="uninvite" data-id="${esc(e)}" aria-label="Stop sharing with ${esc(e)}">Remove</button></li>`).join('')+'</ul>':''))+
+    others.map(o=>`<p style="margin-top:16px"><b style="overflow-wrap:anywhere">${esc(o.owner)}</b> shares with you.</p><div class="acts" style="margin-top:8px">${open(o)}</div>`).join(''));
+  $('shf').hidden=away()}
+Object.assign(acts,{
+  openbox:b=>{const o=offers.find(o=>o.uid==b.dataset.id);if(o)openBox(o)},mybox:()=>openBox(null),
+  hidebox:b=>{localStorage.setItem(HID(),JSON.stringify([...stored(HID(),[]),b.dataset.id]));drawShare();toast('You can open them later under Account and sharing.')},
+  uninvite:async b=>{const e=b.dataset.id;if(!navigator.onLine)return $('shm').textContent='You are offline. Connect, then remove them.';
+    try{await sharing.remove(e);$('shm').textContent=e+' can no longer open your recipes.'}catch{$('shm').textContent='Not removed. Check your connection and try again.'}}});
+$('shf').onsubmit=async ev=>{ev.preventDefault();const e=$('sh-e').value.trim().toLowerCase(),m=t=>{$('shm').textContent=t};
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))return m('Type their whole email address.');
+  if(e==user.email.toLowerCase())return m('That is your own account.');
+  if(people.includes(e))return m(e+' is already invited.');
+  if(people.length>=20)return m('You can share with up to 20 people.');
+  if(!navigator.onLine)return m('You are offline. Connect, then invite them.');
+  $('shi').disabled=true;m('');
+  try{await sharing.add(e);$('sh-e').value='';
+    const u=location.origin+location.pathname;
+    $('shm').innerHTML=`${esc(e)} is invited. The app does not email them, so send them the link yourself.<br><a href="mailto:${esc(encodeURIComponent(e))}?subject=${encodeURIComponent('My recipes')}&amp;body=${encodeURIComponent('I shared my recipes and shopping list with you. Open '+u+' and sign in with Google as '+e+'.')}">Write them an email</a>`}
+  catch(x){m(x?.code=='permission-denied'?'Not invited. Sharing is not switched on in the database yet.':'Not invited. Check your connection and try again.')}
+  $('shi').disabled=false};
 let cloud=null,user=null;
 const why=e=>({'access_denied':'Sign-in was cancelled.','stale':'That sign-in took too long. Try again.','auth/network-request-failed':'Could not connect. Check your connection and try again.','auth/operation-not-allowed':'Google sign-in is turned off in Firebase, under Authentication.','auth/user-disabled':'This account has been turned off.','auth/admin-restricted-operation':'New accounts are turned off for this app.'}[e?.code]||'That did not work. Try again in a moment.');
 addEventListener('pageshow',()=>{$('signb').disabled=false});
-function step(b,n){const[o,w]=spot(+b.dataset.d);if(!can(o))return;const m=o.data.days[w][b.dataset.i];m.s=Math.min(99,Math.max(1,m.s+n));save(o)}
+function step(b,n){const[o,w]=spot(+b.dataset.d);if(!can(o))return;const m=o.data.days[w][b.dataset.i];m.s=Math.min(99,Math.max(1,m.s+n));save(o,day(o,w))}
 /* the three fields always agree: days or first day moves the last day, last day changes the count */
 function showDates(a,n){n=Math.min(MAX,Math.max(1,Math.round(n)||1));$('d-a').value=a;$('d-n').value=n;$('d-b').value=iso(dayAt(a,n-1));say()}
 function read(){const a=$('d-a').value,n=+$('d-n').value;return a&&Number.isInteger(n)&&n>=1&&n<=MAX?[a,n]:null}
@@ -493,7 +539,7 @@ $('d-n').oninput=()=>{const v=read();if(v)$('d-b').value=iso(dayAt(v[0],v[1]-1))
 $('d-b').onchange=()=>{const a=$('d-a').value,b=$('d-b').value;if(!a||!b)return;const n=gap(a,b)+1;$('d-n').value=n;say()};
 $('view').addEventListener('close',()=>viewing=null);
 $('ed').addEventListener('cancel',e=>{e.preventDefault();tryCancel()});
-$('addf').onsubmit=e=>{e.preventDefault();const t=$('extra').value.trim();if(!t||!can(list))return;if(!parseLine(t)||parseLine(t).head)return toast('Type an item name.');(list.data.extras??=[]).push({t});$('extra').value='';save(list)};
+$('addf').onsubmit=e=>{e.preventDefault();const t=$('extra').value.trim();if(!t||!can(list))return;if(!parseLine(t)||parseLine(t).head)return toast('Type an item name.');const x={t,i:crypto.randomUUID()};(list.data.extras??=[]).push(x);$('extra').value='';save(list,{extras:Cloud.plus(x)})};
 
 /* ---- start ---- */
 function boot(){
@@ -506,7 +552,7 @@ function boot(){
     if(user)return;user=u;document.body.classList.add('in');draw();open()})}
 function open(){
   slowT=setTimeout(()=>net(navigator.onLine?'Your saved recipes are taking a while. Check your connection.':OFF),navigator.onLine?10000:0);
-  db=cloud.database(user.uid,refused);
+  share();db=cloud.database(box.uid,refused);
   db.collection('recipes').onSnapshot(q=>{if(q.metadata.fromCache&&!q.size&&navigator.onLine)return;if(!q.metadata.fromCache)online();gotRecipes=true;recipes=q.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));draw();if($('pick').open)drawPick()},lost);
   set=live('settings/plan');follow?home():openPlan()}
 addEventListener('offline',()=>{if(user)net(OFF)});addEventListener('online',()=>{if(failed==OFF)net('')});

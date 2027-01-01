@@ -41,7 +41,9 @@ s=s[:a]+'''function live(path){
     else if(!o.ready&&!t)t=setTimeout(async()=>{const k=await db.doc(path).known();o.seen=true;o.ready||=k;draw()},navigator.onLine?2500:0);
     o.data=clone(s.data()||{});if(o==set&&follow)home();draw()},lost);
   return o}
-function save(o){draw();return db.doc(o.path).set(clone(o.data)).catch(refused)}
+/* part: only what changed, so someone else's change to the rest of the document is kept */
+function save(o,part){draw();const d=db.doc(o.path);return(part?d.merge(part):d.set(clone(o.data))).catch(refused)}
+const day=(o,w)=>({days:{[w]:clone(o.data.days[w])}});
 '''+s[b:]
 r('''const online=()=>{clearTimeout(slowT);slowT=0;if(failed)net('')};''','''const online=()=>{clearTimeout(slowT);slowT=0;if(failed&&(failed!=OFF||navigator.onLine))net('')};
 const OFF='You are offline. Changes are kept on this device and sent when you are back.';
@@ -104,4 +106,14 @@ addEventListener('offline',()=>{if(user)net(OFF)});addEventListener('online',()=
 boot();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 '''+s[b:]
+# sharing
+r('Account and backup','Account and sharing',2)
+r('<main class="wrap" id="recipes">','<div class="wrap" id="inv"></div>\n<main class="wrap" id="recipes">')
+r('Use your Google account to open your recipes.','Use your Google account to open your recipes. If someone invited you, use the account they invited.')
+r('#signm,#acctm{','#inv:not(:empty){padding-top:14px}.inv{background:var(--field);border-radius:14px;padding:12px 14px;overflow-wrap:anywhere}.inv .row{margin-top:8px;flex-wrap:wrap}.inv+.inv{margin-top:8px}#shm{font-weight:600;margin-top:12px;overflow-wrap:anywhere}#shl li{border-bottom:1px solid var(--line)}#shl span{overflow-wrap:anywhere}#shm a{color:var(--red);display:inline-block;padding:10px 0}\n#signm,#acctm{')
+r('<h3 class="grp">Backup</h3>','<h3 class="grp">Sharing</h3><div id="shb"></div>\n<form id="shf"><label for="sh-e">Invite someone by their Google email</label><div class="row"><input id="sh-e" class="fill" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com"><button class="go" id="shi">Invite</button></div></form><div id="shm" role="status"></div>\n<h3 class="grp">Backup</h3>')
+r("$('acctm').textContent='';$('acct').showModal()","$('acctm').textContent='';$('shm').textContent='';$('acct').showModal()")
+r("const lost=e=>{","const lost=e=>{if(away()&&e?.code=='permission-denied')return leave();")
+r("db=cloud.database(user.uid,refused);","share();db=cloud.database(box.uid,refused);")
+r("let cloud=null,user=null;",open('src/share.js').read()+"let cloud=null,user=null;")
 open('docs/index.html','w').write(s)

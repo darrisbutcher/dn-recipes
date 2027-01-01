@@ -1,9 +1,12 @@
 /* Connects the app to Firebase: sign-in, and a small database object that keeps everything under users/<account>/ */
 import {initializeApp} from 'firebase/app';
 import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,onAuthStateChanged,signInWithCredential,OAuthProvider,signOut,connectAuthEmulator} from 'firebase/auth';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,onSnapshot,setDoc,deleteDoc,getDoc,getDocFromCache,getDocs,getDocsFromServer,writeBatch,connectFirestoreEmulator} from 'firebase/firestore';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,onSnapshot,setDoc,deleteDoc,getDoc,getDocFromCache,getDocs,getDocsFromServer,writeBatch,query,where,arrayUnion,arrayRemove,connectFirestoreEmulator} from 'firebase/firestore';
 
 const hex=b=>b.toString(16).padStart(2,'0'),rand=()=>[...crypto.getRandomValues(new Uint8Array(24))].map(hex).join('');
+
+/* Add to or take from a stored list without replacing it, so two people changing it at once both count. */
+export const plus=(...x)=>arrayUnion(...x),less=(...x)=>arrayRemove(...x);
 
 export function connect(config,emulator){
   const app=initializeApp(config);
@@ -36,10 +39,17 @@ export function connect(config,emulator){
       await signInWithCredential(auth,new OAuthProvider('google.com').credential({idToken:h.get('id_token'),rawNonce:mine.raw}));return true},
     signedIn:()=>!!auth.currentUser,
     signOut:()=>signOut(auth),
+    /* shares/<account> lists the emails that may open that account's recipes. Only its owner can change it. */
+    sharing(uid,email,onRefused){
+      const mine=doc(fs,'shares/'+uid),change=v=>sent(setDoc(mine,{owner:email,emails:v},{merge:true}),onRefused);
+      return{
+        invited:(f,bad)=>onSnapshot(mine,live,s=>f(s.data()?.emails||[]),bad),
+        offers:(f,bad)=>onSnapshot(query(collection(fs,'shares'),where('emails','array-contains',email.toLowerCase())),live,q=>f(q.docs.map(s=>({uid:s.id,owner:s.data().owner})),q.metadata.fromCache),bad),
+        add:e=>change(arrayUnion(e)),remove:e=>change(arrayRemove(e))}},
     database(uid,onRefused){
       const root='users/'+uid+'/',d=p=>doc(fs,root+p);
       return{
-        doc:p=>({onSnapshot:(f,bad)=>onSnapshot(d(p),live,s=>f(snap(s)),bad),set:v=>sent(setDoc(d(p),v),onRefused),delete:()=>sent(deleteDoc(d(p)),onRefused),get:()=>getDoc(d(p)).then(snap),
+        doc:p=>({onSnapshot:(f,bad)=>onSnapshot(d(p),live,s=>f(snap(s)),bad),set:v=>sent(setDoc(d(p),v),onRefused),merge:v=>sent(setDoc(d(p),v,{merge:true}),onRefused),delete:()=>sent(deleteDoc(d(p)),onRefused),get:()=>getDoc(d(p)).then(snap),
           /* true when this device has already heard from the server about this document, even that it does not exist */
           known:()=>getDocFromCache(d(p)).then(()=>true,()=>false)}),
         collection:p=>({doc:()=>({id:doc(collection(fs,root+p)).id}),
