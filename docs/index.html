@@ -62,7 +62,9 @@ ul{list-style:none;margin:0;padding:0}
 .tick[aria-checked=true] b,.tick[aria-checked=true] .amt{text-decoration:line-through;color:var(--soft)}
 .bar{height:10px;border-radius:9px;background:var(--bg);overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
 .sub{font-size:15px;font-weight:600;color:var(--soft);margin:10px 0 6px}
-.cat{font-size:24px;margin:28px 0 0}.cat .soft{font:500 15px Figtree,system-ui,sans-serif}
+.cat{font-size:22px;border-bottom:1px solid var(--line)}.cat .soft{font:500 15px Figtree,system-ui,sans-serif}
+.cat button{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:0 4px 0 0;text-align:start;font:inherit;border-radius:0}.cat .fill{flex:1}
+.cat button::after{content:"";flex:none;width:9px;height:9px;margin:0 8px;border:solid var(--red);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg)}.cat [aria-expanded=true]::after{transform:translateY(-3px) rotate(45deg)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{background:var(--field);font-weight:500;padding:0 14px;max-width:100%;overflow-wrap:anywhere}header .chips button{background:var(--bg);color:var(--ink)}
 .chips button[aria-pressed=true],header .chips button[aria-pressed=true]{background:var(--red);color:var(--onred)}
 .filt .lab{margin:12px 0 6px}.filt .lab:first-child{margin-top:0}.found{padding-top:12px}
@@ -406,8 +408,10 @@ const ticked=i=>(list?.data.checked||[]).some(c=>c.k==i.key&&c.a==i.amount);
 const fmt=(d,o)=>d.toLocaleDateString('en-US',o);
 function range(){const a=dayAt(start,0),b=dayAt(start,len-1);if(len==1)return fmt(a,{month:'short',day:'numeric'});return fmt(a,{month:'short',day:'numeric'})+' to '+(a.getMonth()==b.getMonth()?b.getDate():fmt(b,{month:'short',day:'numeric'}))}
 /* ---- categories: any number of names per recipe, in `categories`. Older recipes have one name in `category`, or none. ---- */
-const CATS=['Breakfast','Lunch','Dinner','Side dish','Dessert','Snack'],MAIN=['Beef','Chicken','Pork','Turkey','Seafood','Meatless'],KNOWN=[...CATS,...MAIN],low=s=>s.toLowerCase();
-const tidy=s=>{const t=String(s??'').replace(/\s+/g,' ').trim().slice(0,40).trim();return low(t)=='no category'?'':KNOWN.find(c=>low(c)==low(t))||t};
+const CATS=['Breakfast','Side dish','Dessert','Snack'],MAIN=['Beef','Chicken','Pork','Turkey','Seafood','Meatless'],KNOWN=[...CATS,...MAIN],low=s=>s.toLowerCase();
+/* taken out at Darris's request. Recipes and backup files that still name them are read as if they did not. */
+const GONE=['no category','lunch','dinner','appetizer','appetizers'];
+const tidy=s=>{const t=String(s??'').replace(/\s+/g,' ').trim().slice(0,40).trim();return GONE.includes(low(t))?'':KNOWN.find(c=>low(c)==low(t))||t};
 /* the usual ones first, then the person's own by name, each spelled one way */
 function sortCats(list){const m=new Map;for(const x of list){const c=tidy(x);if(c&&!m.has(low(c)))m.set(low(c),c)}
   const at=c=>KNOWN.includes(c)?KNOWN.indexOf(c):KNOWN.length;return[...m.values()].sort((a,b)=>at(a)-at(b)||a.localeCompare(b))}
@@ -431,7 +435,7 @@ const nIng=r=>lines(r.ingredients).filter(l=>{const p=parseLine(l);return p&&!p.
 /* category filters that still mean something, so a renamed category cannot hide everything */
 const liveCats=f=>{const have=new Set(recipes.flatMap(r=>keysOf(r).length?keysOf(r):['']));return f.cat.filter(c=>have.has(c))};
 const inPanel=f=>liveCats(f).length+['plan','size','serv'].filter(k=>f[k]).length,active=f=>inPanel(f)+(f.fav?1:0);
-/* Dinner or Lunch, and Beef or Pork: any one of a kind will do, but every kind that was picked has to fit */
+/* Breakfast or Snack, and Beef or Pork: any one of a kind will do, but every kind that was picked has to fit */
 function fits(r,cs){const have=keysOf(r);if(!have.length)return!cs.length||cs.includes('');if(!cs.length)return true;
   const want=cs.filter(Boolean);return want.length>0&&want.every(c=>want.some(x=>kindOf(x)==kindOf(c)&&have.includes(x)))}
 function search(w){
@@ -445,15 +449,19 @@ function drawFilters(w){
   $(w+'s').setAttribute('aria-pressed',!!f.fav);$(w+'b').textContent=n?`Filters (${n})`:'Filters';
   put(w+'f',(cs.length?SORTS.map(([t,is],i)=>{const h=cs.filter(is).map(c=>chip('cat',low(c),c,f.cat.includes(low(c)))).join('')+(i==2&&recipes.some(r=>!catsOf(r).length)?chip('cat','','No category',f.cat.includes('')):'');return h&&group(t,h)}).join(''):'')+
     Object.entries(PICKS).map(([i,[t,os]])=>group(t,os.map(([k,l])=>chip(i,k,l,f[i]==k)).join(''))).join(''))}
+/* Categories start closed and open with a tap. While searching or filtering they start open, so that nothing found is hidden. */
+const OPEN={find:new Set,pfind:new Set},SHUT={find:new Set,pfind:new Set};
+const looking=w=>!!$(w).value.trim()||active(F[w])>0,isOpen=(w,k)=>looking(w)?!SHUT[w].has(k):OPEN[w].has(k);
 /* the recipes that match, under each of their categories. With a category filter on, only once, under the first one that was picked. */
 function found(w,a){
+  if(!looking(w))SHUT[w].clear();
   const rs=search(w),n=active(F[w]),clear=`<button class="link" data-a="nofilt" data-id="${w}">Clear filters</button>`;
   if(F[w].fav&&!recipes.some(r=>isFav(r.id)))return none('No favorites yet',w=='find'?'Tap the star next to a recipe you like and it shows up here.':'Tap the star next to a recipe in the Recipes tab and it shows up here.',`<button class="link" data-a="nofilt" data-id="${w}">Show all recipes</button>`);
   if(!rs.length)return none('No match',n?'No recipe fits that search and those filters.':'No recipe has that in its name, ingredients or category.',n?clear:'');
   const cs=cats(),top=n?`<div class="row found"><span class="fill soft" role="status">${rs.length} of ${recipes.length} recipe${recipes.length==1?'':'s'}</span>${clear}</div>`:'';
   if(!cs.length)return top+cards(rs,a);
   const picked=liveCats(F[w]),under=r=>{const k=keysOf(r);return!k.length?['']:picked.length?[k.find(c=>picked.includes(c))]:k};
-  return top+[...cs,''].map(c=>{const g=rs.filter(r=>under(r).includes(low(c)));return g.length?`<h2 class="cat">${esc(c||'No category')} <span class="soft">${g.length}</span></h2>`+cards(g,a):''}).join('')}
+  return top+[...cs,''].map(c=>{const g=rs.filter(r=>under(r).includes(low(c)));if(!g.length)return'';const on=isOpen(w,low(c));return`<h2 class="cat"><button data-a="grp" data-id="${w}" data-k="${esc(low(c))}" aria-expanded="${on}"><span class="fill">${esc(c||'No category')}</span> <span class="soft">${g.length}</span></button></h2>`+(on?cards(g,a):'')}).join('')}
 const dayName=(d,w='long')=>fmt(dayAt(start,d),{weekday:w,month:'short',day:'numeric'}),all=()=>[...Array(len).keys()];
 const count=r=>{const n=nIng(r);return n+(n==1?' ingredient':' ingredients')};
 const cards=(rs,a)=>'<ul class="cards">'+rs.map(r=>`<li><button class="card" data-a="${a}" data-id="${esc(r.id)}">${pic(r)}<span><h3>${esc(r.name)}</h3><span class="soft">Serves ${esc(r.servings)}, ${count(r)}${catsOf(r).length?'<br>'+esc(catsOf(r).join(', ')):''}</span>${r.sample?' <span class="tag">Sample</span>':''}</span></button>${a=='open'?`<button class="star" data-a="fav" data-id="${esc(r.id)}" aria-pressed="${isFav(r.id)}" aria-label="Favorite ${esc(r.name)}">${STAR}</button>`:isFav(r.id)?`<span class="star on" role="img" aria-label="Favorite">${STAR}</span>`:''}</li>`).join('')+'</ul>';
@@ -551,7 +559,7 @@ function useScan(){
 function drawCats(){const on=edit.cats.map(low),all=sortCats([...KNOWN,...cats(),...edit.cats]);
   put('catb',SORTS.map(([t,is])=>{const g=all.filter(is);return g.length?`<p class="sub">${t}</p><div class="chips" role="group" aria-label="${t}">${g.map(c=>`<button data-a="cat" data-k="${esc(c)}" aria-pressed="${on.includes(low(c))}">${esc(c)}</button>`).join('')}</div>`:''}).join(''))}
 const withTyped=()=>{const used=cats();return sortCats([...edit.cats,...$('f-cat').value.split(',').map(t=>used.find(c=>low(c)==low(tidy(t)))||t)])};
-function addCat(){edit.cats=withTyped();$('f-cat').value='';drawCats()}
+function addCat(){if($('f-cat').value.split(',').some(t=>GONE.includes(low(t.trim()))))toast('That category is not used any more.');edit.cats=withTyped();$('f-cat').value='';drawCats()}
 /* edit.photo: undefined leaves the saved photo alone, null takes it off, {full,small} is a new one */
 function drawDish(){const r=edit.id&&R(edit.id),u=edit.photo?edit.photo.full:edit.photo===null||!r?'':bigOf==r.id&&big||thumb(r);
   $('dishi').hidden=$('dishx').hidden=!u;if(u)$('dishi').src=u;else $('dishi').removeAttribute('src');$('dishb').textContent=u?'Change the photo':'Add a dish photo'}
@@ -599,9 +607,10 @@ const acts={
   filts:b=>showFilters(b.dataset.id,$(b.dataset.id+'f').hidden),
   filt:b=>{const{id,i,k}=b.dataset,f=F[id];if(i=='cat')f.cat=f.cat.includes(k)?f.cat.filter(c=>c!=k):[...f.cat,k];else f[i]=f[i]==k?'':k;redraw(id)},
   fav:b=>{const id=b.dataset.id||viewing,on=!isFav(id);setFav(id,on);if(on)hush();else toast((R(id)?.name||'Recipe')+' is no longer a favorite','Undo',()=>setFav(id,true))},
+  grp:b=>{const{id,k}=b.dataset,x=(looking(id)?SHUT:OPEN)[id];x.has(k)?x.delete(k):x.add(k);redraw(id)},
   nofilt:b=>{F[b.dataset.id]=blank();redraw(b.dataset.id);$(b.dataset.id+'b').focus()},
   cat:b=>{const c=b.dataset.k,has=edit.cats.some(x=>low(x)==low(c));edit.cats=has?edit.cats.filter(x=>low(x)!=low(c)):sortCats([...edit.cats,c]);drawCats()},addcat:()=>{addCat();$('f-cat').focus()},
-  add:b=>{pickDay=+b.dataset.d;$('pfind').value='';F.pfind=blank();showFilters('pfind',false);$('pickt').textContent='Add to '+dayName(pickDay,'short');drawPick();$('pick').showModal();$('pick').scrollTop=0},
+  add:b=>{pickDay=+b.dataset.d;$('pfind').value='';F.pfind=blank();OPEN.pfind.clear();SHUT.pfind.clear();showFilters('pfind',false);$('pickt').textContent='Add to '+dayName(pickDay,'short');drawPick();$('pick').showModal();$('pick').scrollTop=0},
   choose:b=>{if(addMeal(pickDay,b.dataset.id))$('pick').close()},put:b=>addMeal(+b.dataset.d,viewing),
   rm:b=>{const[p,d]=spot(+b.dataset.d);if(!can(p))return;const i=+b.dataset.i,[m]=p.data.days[d].splice(i,1);save(p,day(p,d));toast('Removed '+(R(m.r)?.name||'recipe'),'Undo',()=>{((p.data.days??={})[d]??=[]).splice(i,0,m);save(p,day(p,d))})},
   less:b=>step(b,-1),more:b=>step(b,1),
