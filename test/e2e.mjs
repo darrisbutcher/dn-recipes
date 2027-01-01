@@ -26,6 +26,29 @@ await a.click('nav [data-t=recipes]');await a.click('[data-a=acct]');await a.scr
 await o.click('[data-a=acct]');await o.setInputFiles('#bfile','/tmp/bk.json');ok(await has(o,'#acctm','Loaded 2 recipes'),'backup loads');await o.click('#acct [data-a=close]');ok(await has(o,'#recipes','Tacos'),'loaded recipes appear');
 await o.click('[data-a=acct]');fs.writeFileSync('/tmp/junk.json','{}');await o.setInputFiles('#bfile','/tmp/junk.json');ok(await has(o,'#acctm','not a DN Recipes'),'wrong file is refused');
 await o.click('[data-a=out]');ok(await o.waitForSelector('#signf:visible').then(()=>1,()=>0),'sign out');
+// categories and filters, with recipes saved before categories existed
+const c=await mk(),cm='c'+mail;await sign(c,cm);await has(c,'#recipes','No recipes yet');
+const users=await(await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-recipes/accounts:query',{method:'POST',headers:{authorization:'Bearer owner','content-type':'application/json'},body:'{}'})).json(),uid=users.userInfo.find(u=>u.email==cm).localId;
+const old=(id,name,n,ing)=>fetch(`http://127.0.0.1:8080/v1/projects/demo-recipes/databases/(default)/documents/users/${uid}/recipes/${id}`,{method:'PATCH',headers:{authorization:'Bearer owner','content-type':'application/json'},body:JSON.stringify({fields:{name:{stringValue:name},servings:{integerValue:n},ingredients:{stringValue:ing},steps:{stringValue:''},sample:{booleanValue:false},created:{integerValue:1}}})});
+await old('o1','Old stew',6,'2 lb beef\n1 onion\n3 carrots\n1 potato\n1 leek\n1 turnip');await old('o2','Old toast',2,'2 slices bread\n1 tbsp butter');
+ok(await has(c,'#recipes','Old stew')&&await has(c,'#recipes','Old toast')&&!await c.locator('#recipes .cat').count(),'older recipes show as a plain list');
+const names=()=>c.locator('#recipes h3').allTextContents(),heads=async()=>(await c.locator('#recipes .cat').allTextContents()).map(x=>x.replace(/ \d+$/,'')),eq=(x,y)=>JSON.stringify(x)==JSON.stringify(y);
+const add=async(n,cat,chip)=>{await c.click('#p-recipes header [data-a=new]');await c.fill('#f-name',n);await c.fill('#f-ing','1 egg\n1 cup milk');chip?await c.click(`#catb [data-k="${cat}"]`):await c.fill('#f-cat',cat);await c.click('#eds');await c.waitForSelector('#ed',{state:'hidden'});await has(c,'#recipes',n)};
+await add('Pancakes','Breakfast',true);await add('Fajitas','Taco <night>');await add('Nachos',' taco   <NIGHT> ');await add('Omelet','breakfast');
+ok(eq(await heads(),['Breakfast','Taco <night>','No category']),'grouped, own names kept, spellings joined '+await heads());ok(eq(await names(),['Omelet','Pancakes','Fajitas','Nachos','Old stew','Old toast']),'every recipe once, in order');
+await c.screenshot({path:'shots/groups.png',fullPage:true});
+await c.click('#findb');const f=(i,k,w='find')=>c.click(`#${w}f [data-i=${i}][data-k="${k}"]`);
+await f('cat','breakfast');await f('cat','');ok(eq(await names(),['Omelet','Pancakes','Old stew','Old toast'])&&await has(c,'#findb','(2)'),'two categories at once');
+await f('serv','5-99');ok(eq(await names(),['Old stew']),'serves filter');await c.screenshot({path:'shots/filters.png',fullPage:true});await f('size','5');ok(await has(c,'#recipes','No match'),'no match with filters');
+await c.click('#recipes [data-a=nofilt]');ok((await names()).length==6&&await c.locator('#findb').textContent()=='Filters','clear filters');
+await f('size','5');ok(!(await names()).includes('Old stew')&&(await names()).length==5,'ingredient count filter');await c.click('#recipes [data-a=nofilt]');
+await c.fill('#find','onion beef');ok(eq(await names(),['Old stew']),'search words in any order');await c.fill('#find','night');ok(eq(await names(),['Fajitas','Nachos']),'search finds a category');await c.fill('#find','');
+await tab(c,'week');await c.locator('[data-a=add]').first().click();ok(eq((await c.locator('#pickb .cat').allTextContents()).length,3),'choosing for a day is grouped');await c.click('#pfindb');await f('cat','breakfast','pfind');await c.screenshot({path:'shots/pick.png'});ok(await c.locator('#pickb .card').count()==2,'choosing for a day can be filtered');await c.locator('#pickb .card',{hasText:'Omelet'}).click();
+await tab(c,'recipes');await f('plan','on');ok(eq(await names(),['Omelet']),'on the plan');await f('plan','off');ok((await names()).length==5&&!(await names()).includes('Omelet'),'not on the plan');await f('plan','off');
+await c.locator('#recipes .card',{hasText:'Old stew'}).click();await c.click('#view [data-a=edit]');await c.click('#catb [data-k=Dinner]');await c.screenshot({path:'shots/edit.png'});await c.click('#eds');await c.waitForSelector('#ed',{state:'hidden'});ok(await has(c,'#viewb','Serves 6 · Dinner'),'older recipe given a category');await c.click('#view [data-a=close]');
+ok(eq(await heads(),['Breakfast','Dinner','Taco <night>','No category']),'and it moves to its group');
+await c.click('[data-a=acct]');const[d2]=await Promise.all([c.waitForEvent('download'),c.click('[data-a=backup]')]);await d2.saveAs('/tmp/bk2.json');await c.click('#acct [data-a=close]');
+const c2=await mk();await sign(c2,'d'+mail);await has(c2,'#recipes','No recipes yet');await c2.click('[data-a=acct]');await c2.setInputFiles('#bfile','/tmp/bk2.json');await has(c2,'#acctm','Loaded 6');await c2.click('#acct [data-a=close]');ok(await has(c2,'#recipes .cat','Taco <night>'),'backup keeps categories');
 // offline: change, reload without a connection, reconnect
 await a.evaluate(()=>navigator.serviceWorker.ready);await a.reload();await has(a,'#recipes','Chili');await tab(a,'shop');await has(a,'#shop','onion');
 await a.context().setOffline(true);ok(await has(a,'#net','offline'),'offline notice');await a.fill('#extra','2 lemons');await a.press('#extra','Enter');ok(await has(a,'#shop','Lemons'),'offline add');await a.waitForTimeout(+process.env.W||0);
@@ -50,6 +73,6 @@ await g.reload();ok(await has(g,'#recipes','Chili'),'shared recipes stay open af
 await g.click('#inv [data-a=mybox]');ok(await has(g,'#recipes','No recipes yet'),'back to own recipes, still separate');await g.click('#inv [data-a=openbox]');await has(g,'#recipes','Chili');
 await a.click('#recipes [data-a=acct]');await a.click('[data-a=uninvite]');ok(await has(a,'#shm','no longer'),'owner removes them');
 ok(await has(g,'#recipes','No recipes yet'),'removed person is sent back to their own');ok(!await g.locator('#inv .inv').count(),'and the offer is gone');
-for(const[n,p]of Object.entries({a,p2,o,g}))ok(!p.errs.length,n+' no page errors '+p.errs.slice(0,3).join(' | '));
+for(const[n,p]of Object.entries({a,p2,o,c,c2,g}))ok(!p.errs.length,n+' no page errors '+p.errs.slice(0,3).join(' | '));
 }catch(e){bad++;console.log('FAIL',e.message.slice(0,400))}
 await b.close();console.log(bad?bad+' failed':'all passed');process.exit(bad?1:0)

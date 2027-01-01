@@ -49,8 +49,8 @@ r('''const online=()=>{clearTimeout(slowT);slowT=0;if(failed)net('')};''','''con
 const OFF='You are offline. Changes are kept on this device and sent when you are back.';
 const refused=()=>toast('That change was not saved. Check your connection and try again.');''')
 r('''const lost=()=>{clearTimeout(slowT);net('Lost''','''const lost=e=>{clearTimeout(slowT);net(e?.code=='permission-denied'?'The database refused this account. Its rules may not be set up yet.':'Lost''')
-r('''cards(rs,'open'));
-''','''cards(rs,'open'))+(gotRecipes?'<p class="foot"><button class="link" data-a="acct">Account and backup</button></p>':''));
+r('''found('find','open'));
+''','''found('find','open'))+(gotRecipes?'<p class="foot"><button class="link" data-a="acct">Account and backup</button></p>':''));
 ''')
 r("put('recipes',!gotRecipes?wait","put('recipes',(!gotRecipes?wait")
 r('''function step(b,n){''','''Object.assign(acts,{
@@ -71,7 +71,7 @@ const KINDS=['recipes','weeks','lists','settings'];
 function readBackup(text){
   const j=JSON.parse(text);if(j?.app!='dn-recipes'||!j.docs)throw 0;const out=[],T=(v,n)=>String(v??'').slice(0,n),I=(v,a,b)=>Math.min(b,Math.max(a,Math.round(+v)||a));
   for(const[p,v]of Object.entries(j.docs)){let m;if(!v||typeof v!='object')continue;
-    if(/^recipes\\/[\\w-]{1,80}$/.test(p)){if(v.name&&v.ingredients)out.push([p,{name:T(v.name,120),servings:I(v.servings,1,99),ingredients:T(v.ingredients,5e4),steps:T(v.steps,1e5),sample:!!v.sample,created:+v.created||Date.now()}])}
+    if(/^recipes\\/[\\w-]{1,80}$/.test(p)){if(v.name&&v.ingredients)out.push([p,{name:T(v.name,120),category:T(v.category,40),servings:I(v.servings,1,99),ingredients:T(v.ingredients,5e4),steps:T(v.steps,1e5),sample:!!v.sample,created:+v.created||Date.now()}])}
     else if(/^weeks\\/\\d{4}-\\d\\d-\\d\\d$/.test(p)){const days={};for(const[d,ms]of Object.entries(v.days||{}))if(/^[0-6]$/.test(d)&&Array.isArray(ms))days[d]=ms.map(x=>({r:T(x?.r,80),s:I(x?.s,1,99)}));out.push([p,{days}])}
     else if(/^lists\\/\\d{4}-\\d\\d-\\d\\d$/.test(p))out.push([p,{extras:[].concat(v.extras||[]).map(x=>({t:T(x?.t,300)})),checked:[].concat(v.checked||[]).map(x=>({k:T(x?.k,300),a:T(x?.a,300)}))}]);
     else if(p=='settings/plan'&&/^\\d{4}-\\d\\d-\\d\\d$/.test(v.start))out.push([p,{start:v.start,days:I(v.days,1,MAX)}])}
