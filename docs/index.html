@@ -135,7 +135,12 @@ body:not(.in)>nav,body:not(.in)>section:not(#p-sign),body.in>#p-sign{display:non
 
 <dialog id="ed" aria-labelledby="edt"><div class="dtop"><button data-a="cancel" id="edx">Cancel</button><h3 id="edt"></h3><button class="go" data-a="save" id="eds">Save</button></div>
 <div class="dbody"><p id="err" role="alert"></p>
-<label for="f-name" style="margin-top:0">Name</label><input id="f-name" autocomplete="off" maxlength="120">
+<button class="ghost" id="scanb" data-a="scan" style="width:100%" aria-expanded="false" aria-controls="scan">Fill in from a photo</button>
+<div id="scan" hidden><p class="lab">Point your iPhone at the recipe</p><p class="soft">Tap the box below, then tap it again and choose Scan Text. It may be under AutoFill. Hold the camera over the recipe and tap Insert.</p>
+<p class="lab">Or use a photo you already took</p><p class="soft">Open it in Photos, touch and hold the writing, tap Select All, then Copy. Come back and paste it below.</p>
+<textarea id="f-scan" rows="6" style="margin-top:14px" aria-label="Text of the whole recipe" placeholder="The recipe's text goes here"></textarea>
+<button class="go" data-a="sort" style="width:100%;margin-top:8px">Fill in the recipe</button><p class="soft" style="margin-top:8px">Your iPhone reads the writing itself. The photo is not sent or saved by this app.</p></div><p id="scanm" role="status" style="font-weight:600;margin-top:10px"></p><button class="link" id="unscan" data-a="unscan" hidden>Undo</button>
+<label for="f-name">Name</label><input id="f-name" autocomplete="off" maxlength="120">
 <label for="f-cat">Category (optional)</label><div id="catb" class="chips" role="group" aria-label="Pick a category"></div>
 <input id="f-cat" style="margin-top:8px" autocomplete="off" maxlength="40" placeholder="Or type your own">
 <label for="f-serv">How many people it serves</label><input id="f-serv" type="number" inputmode="numeric" min="1" max="99" style="width:110px">
@@ -257,6 +262,35 @@ function aisle(k){
   if(/\bmilk|cheese|butter\b|buttermilk|cream|yogurt|yoghurt|\begg\b|parmesan|mozzarella|cheddar|feta|ricotta|ghee|half and half/.test(k))return AISLES[2];
   if(/onion|garlic|tomato|potato|pepper\b|carrot|celery|lettuce|spinach|kale|cabbage|broccoli|cauliflower|zucchini|squash|cucumber|mushroom|avocado|lemon|lime|orange\b|apple|banana|berry|grape|mango|pineapple|peach|pear\b|cilantro|parsley|basil|thyme|rosemary|mint\b|dill|sage\b|chive|ginger|shallot|leek|corn\b|pea\b|green bean|asparagus|eggplant|radish|beet|jalapeno|jalapeño|chile|chili\b|scallion|herb|salad|arugula|sprout|bok choy|turnip|pumpkin|fruit|melon/.test(k))return AISLES[0];
   return AISLES[3]}
+/* Sorts the text of a whole written recipe, scanned or pasted, into the form's fields. Keeps every line: what it cannot place goes in the directions.
+   -> {name, servings (0 when not said), ingredients, steps} */
+const ING=/^(?:the\s+)?ingredients?(?:\s+list)?\s*(?::\s*|$)/i,DIR=/^(?:directions?|method|instructions?|preparation|procedure|steps|what to do|how to make(?: it)?)\s*(?::\s*|$)/i;
+const DO=/^(?:(?:then|next|first|finally|now|in an?|in the|on an?|using|when|while|once|meanwhile|to (?:make|serve))\b.*\s\S+\s|(?:pre-?heat|heat|mix|stir|add|combine|whisk|beat|bake|boil|simmer|saut[eé]|fry|cook|pour|place|put|bring|blend|fold|cream (?:the|together|butter)|knead|roll|spread|sprinkle|drain|rinse|chop|slice|dice|cut|peel|grease|line|remove|let|set|cover|chill|refrigerate|freeze|serve|melt|brown|season|toss|turn|reduce|transfer|arrange|layer|marinate|grill|roast|steam|drop|shape|form|divide|spoon|garnish|top with|wash|soak|strain|microwave|broil|sift|dissolve|return|repeat|allow|make|prepare|press|brush|dip|coat|stuff|fill|assemble)\s+\S)/i;
+const AMT=new RegExp('^(?:[•▢☐*·–—-]\\s*)?(?:'+N+'(?![\\d%.)])|(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve|half)\\s+\\S)','i');
+function sortRecipe(text){
+  const out={name:'',servings:0,ingredients:'',steps:''},ing=[],steps=[],extra=[];let mode='',gap=false;
+  const fix=l=>l.replace(/[½⅓⅔¼¾⅛⅜⅝⅞⅕⅙]/g,c=>' '+FR[c]+' ').replace(/⁄/g,'/').replace(/\s+/g,' ').trim()
+    .replace(/^[l|] (?=[a-z])/i,m=>m[0]=='I'?m:'1 ').replace(/^I (?=(\w+))/,(m,x,at,whole)=>Object.hasOwn(U,whole.slice(2).match(/^\w+/)[0].toLowerCase())?'1 ':m) // a scanned 1 that reads as a letter
+    .replace(/^(\d)([1-7])\/([2-8])(?=\s|$)/,(m,a,b,c)=>+b<+c?a+' '+b+'/'+c:m); // "11/2 cups" is a squeezed 1 1/2
+  const bare=l=>{const m=l.replace(/\s*\([^)]*\)/g,'').match(new RegExp('^'+N+'\\s*([a-z]*)\\.?$','i'));return!!m&&(!m[1]||Object.hasOwn(U,m[1].toLowerCase()))};
+  const isStep=l=>/^(?:step\s*\d+|\d+\s*[.)]\s+[a-z])/i.test(l)||!AMT.test(l)&&(DO.test(l)||l.length>45&&/[.!]$/.test(l)||l.length>90);
+  const addIng=l=>{const p=ing.at(-1);
+    if(p&&!gap&&(/[,&(-]$/.test(p)||(p.match(/\(/g)||[]).length>(p.match(/\)/g)||[]).length||/^(?:\(|(?:and|or|for|plus|to)\b)/.test(l)||bare(p)&&!AMT.test(l)))ing[ing.length-1]=p+' '+l;else ing.push(l)};
+  const addStep=l=>{const p=steps.at(-1);
+    if(p&&!gap&&!/^(?:step\s*\d+|\d+\s*[.)]\s|[•*-]\s)/i.test(l)&&(!/[.!?:]$/.test(p)||/^(?:step\s*)?\d+\s*[.):]?$/i.test(p)))steps[steps.length-1]=p+(/[a-z]-$/.test(p)?'':' ')+l;else steps.push(l)};
+  for(const raw of String(text??'').split(/\r?\n/)){
+    let l=fix(raw);if(!l){gap=true;continue}
+    let m=l.length<45&&(l.match(/\b(?:serves|servings?|feeds)\b\s*[:=-]?\s*(?:about\s+|up to\s+)?(\d+)/i)||l.match(/\b(\d+)(?:\s*(?:-|–|to)\s*\d+)?\s+(?:servings|people|persons)\b/i));
+    if(m&&mode!='steps'&&+m[1]>=1&&+m[1]<=99){out.servings||=+m[1];if(/^\W*(?:(?:recipe|makes|yields?|about|serves|servings?|feeds|people|persons|to|size)\b|[\d\s:=–.()-])+\W*$/i.test(l))continue}
+    if(m=l.match(ING)){mode='ing';gap=true;l=l.slice(m[0].length);if(!l)continue}
+    else if((m=l.match(DIR))){mode='steps';gap=true;l=l.slice(m[0].length);if(!l)continue}
+    else if(mode!='steps'){
+      const amt=AMT.test(l)&&!/^\d+\s*[.)]\s/.test(l);
+      if(!out.name&&!mode&&!ing.length&&!amt&&l.length<=80&&!/^\d+\s*[.)]\s|\.$/.test(l)&&!/^(?:from|by|recipe from|source|prep|cook|total)\b/i.test(l)){out.name=l.replace(/^(?:recipe(?: for)?|name|title)\s*[:-]?\s+/i,'').slice(0,120);gap=false;continue}
+      if(ing.length&&isStep(l))mode='steps';
+      else if(!mode&&!amt&&!ing.length&&!/:$/.test(l)){if(isStep(l))mode='steps';else{extra.push(l);gap=false;continue}}}
+    mode=='steps'?addStep(l):addIng(l);gap=false}
+  out.ingredients=ing.join('\n');out.steps=[...extra,...steps].join('\n');return out}
 /* Sunday of the week holding d, as a local YYYY-MM-DD */
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dayAt=(w,n)=>{const[y,m,d]=w.split('-').map(Number);return new Date(y,m-1,d+n)};
@@ -400,11 +434,24 @@ function hush(){const e=$('toast');e.classList.remove('on');try{e.hidePopover()}
 function openEd(r,draft){edit={id:r?.id||null,was:null};$('edt').textContent=r?'Edit recipe':'New recipe';$('eddel').hidden=!r;
   const v=draft||{name:r?.name||'',cat:tidy(r?.category),serv:String(r?.servings||4),ing:r?.ingredients||'',steps:r?.steps||''};
   $('f-name').value=v.name;$('f-cat').value=v.cat||'';drawCats();$('f-serv').value=v.serv;$('f-ing').value=v.ing;$('f-steps').value=v.steps;
-  $('err').textContent='';$('edx').textContent='Cancel';$('eds').disabled=false;$('eds').textContent='Save';preview();
+  $('err').textContent='';$('edx').textContent='Cancel';$('eds').disabled=false;$('eds').textContent='Save';preview();showScan(false);$('f-scan').value=v.scan||'';$('scanm').textContent='';$('unscan').hidden=true;
   edit.was=draft?draft.was:JSON.stringify(form());$('ed').showModal();$('ed').scrollTop=0}
 /* tap a category instead of typing it; tapping the chosen one takes it off */
+/* ---- the text of a whole recipe, scanned or pasted, sorted into the form. Nothing is saved until the person taps Save. ---- */
+function showScan(on){$('scan').hidden=!on;$('scanb').setAttribute('aria-expanded',on)}
+let unscan=null;
+function useScan(){
+  const text=$('f-scan').value,say=t=>{$('scanm').textContent=t},g=sortRecipe(text),before=form();
+  if(!g.ingredients&&!g.steps)return say(text.trim()?'No ingredients or directions were found in that text.':'Scan or paste the recipe into the box first.');
+  /* added after what is already typed, so a second page or a typed line is never lost */
+  const more=!!(before.ing.trim()||before.steps.trim()),join=(id,t)=>{if(t)$(id).value=[$(id).value.trim(),t].filter(Boolean).join('\n')};
+  if(!before.name.trim())$('f-name').value=g.name;join('f-ing',g.ingredients);join('f-steps',g.steps);
+  if(g.servings&&!more)$('f-serv').value=g.servings;
+  $('f-scan').value='';showScan(false);preview();
+  say((more?'Added below what was already there.':'Filled in below.')+' Check it against the recipe, then tap Save.'+(g.servings||more?'':' It does not say how many it serves, so set that too.'));
+  $('unscan').hidden=false;unscan=()=>{$('unscan').hidden=true;$('f-name').value=before.name;$('f-serv').value=before.serv;$('f-ing').value=before.ing;$('f-steps').value=before.steps;$('f-scan').value=text;showScan(true);say('');preview()}}
 function drawCats(){const v=low(tidy($('f-cat').value));put('catb',[...CATS,...cats().filter(c=>!CATS.includes(c))].map(c=>`<button data-a="cat" data-k="${esc(c)}" aria-pressed="${low(c)==v}">${esc(c)}</button>`).join(''))}
-const form=()=>({name:$('f-name').value,cat:$('f-cat').value,serv:$('f-serv').value,ing:$('f-ing').value,steps:$('f-steps').value});
+const form=()=>({scan:$('f-scan').value,name:$('f-name').value,cat:$('f-cat').value,serv:$('f-serv').value,ing:$('f-ing').value,steps:$('f-steps').value});
 function shutEd(){edit=null;$('ed').close()}
 function tryCancel(){if(!edit)return;if(JSON.stringify(form())==edit.was||$('edx').textContent!='Cancel')return shutEd();
   $('edx').textContent='Discard changes';$('err').textContent='You have unsaved changes. Tap Save to keep them.'; $('ed').scrollTop=0}
@@ -432,7 +479,7 @@ function go(t){tab=t;draw();scrollTo(0,0)}
 const acts={
   tab:b=>go(b.dataset.t),new:()=>{$('pick').close();openEd()},close:b=>b.closest('dialog').close(),
   open:b=>{viewing=b.dataset.id;$('viewb')._h='';drawView();$('view').showModal();$('view').scrollTop=0},
-  edit:()=>openEd(R(viewing)),cancel:tryCancel,save:saveEd,del:delEd,
+  edit:()=>openEd(R(viewing)),cancel:tryCancel,save:saveEd,scan:()=>{const on=$('scan').hidden;showScan(on);$('scanm').textContent='';$('unscan').hidden=true},sort:useScan,unscan:()=>unscan(),del:delEd,
   wk:b=>{start=iso(dayAt(start,len*b.dataset.d));follow=false;openPlan()},now:home,
   dates:()=>{showDates(start,len);$('dates').showModal();$('dates').scrollTop=0},
   len:b=>showDates($('d-a').value||start,b.dataset.n?+b.dataset.n:(+$('d-n').value||len)+ +b.dataset.by),
