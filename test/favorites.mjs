@@ -3,7 +3,8 @@ import {chromium} from 'playwright-core';import fs from 'fs';
 const U='http://127.0.0.1:5056/?emulator',run=Date.now();let bad=0;const ok=(c,t)=>{console.log(c?'ok  ':'FAIL',t);if(!c)bad++};
 fs.mkdirSync('shots',{recursive:true});
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
-const mk=async who=>{const p=await(await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,acceptDownloads:true})).newPage();p.setDefaultTimeout(8000);p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));
+const mk=async who=>{const p=await(await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,acceptDownloads:true})).newPage();p.setDefaultTimeout(8000);p.errs=[];await p.addInitScript(()=>new MutationObserver(()=>document.querySelectorAll('.cat [aria-expanded=false]').forEach(b=>b.click())).observe(document,{childList:true,subtree:true})); // every category open; groups.mjs checks the closing
+  p.on('pageerror',e=>p.errs.push(e.message));
   await p.route('https://accounts.google.com/**',r=>{const q=new URL(r.request().url()).searchParams,e=o=>Buffer.from(JSON.stringify(o)).toString('base64url'),n=Math.floor(Date.now()/1e3);
     r.fulfill({status:302,headers:{location:q.get('redirect_uri')+'?emulator#id_token='+e({alg:'none',typ:'JWT'})+'.'+e({iss:'https://accounts.google.com',aud:q.get('client_id'),sub:who,email:who,email_verified:true,nonce:q.get('nonce'),iat:n,exp:n+3600})+'.&state='+q.get('state')}})});
   await p.goto(U);await p.click('#signb');await p.locator('#recipes .none, #recipes .card').first().waitFor();return p};
@@ -14,7 +15,7 @@ const names=(p,w='recipes')=>p.locator(`#${w} .card h3`).allTextContents(),eq=(x
 const tab=(p,t)=>p.click(`nav [data-t=${t}]`),load=async(p,f)=>{await tab(p,'settings');await p.setInputFiles('#bfile',f);const r=await has(p,'#acctm','Loaded');await tab(p,'recipes');return r};
 const file=(f,docs)=>fs.writeFileSync(f,JSON.stringify({app:'dn-recipes',version:1,docs}));
 const rec=(name,categories,ingredients,servings=4)=>({name,categories,servings,ingredients,steps:'',created:1});
-const book={'recipes/chili':rec('Chili',['Dinner','Beef'],'2 lb ground beef\n2 tomatoes\n1 onion',6),'recipes/pancakes':rec('Pancakes',['Breakfast'],'2 cups flour\n2 eggs\n1 cup milk'),'recipes/soup':rec('Green soup',['Dinner'],'1 bunch kale\n2 potatoes'),'recipes/salmon':rec('Baked salmon',['Dinner','Seafood'],'1 lb salmon\n1 lemon',2)};
+const book={'recipes/chili':rec('Chili',['Side dish','Beef'],'2 lb ground beef\n2 tomatoes\n1 onion',6),'recipes/pancakes':rec('Pancakes',['Breakfast'],'2 cups flour\n2 eggs\n1 cup milk'),'recipes/soup':rec('Green soup',['Side dish'],'1 bunch kale\n2 potatoes'),'recipes/salmon':rec('Baked salmon',['Side dish','Seafood'],'1 lb salmon\n1 lemon',2)};
 try{
 const am='a'+run+'@example.com',gm='g'+run+'@example.com',a=await mk(am);file('/tmp/fav-book.json',book);ok(await load(a,'/tmp/fav-book.json'),'recipes loaded');await has(a,'#recipes .card','Chili');
 await a.click('#finds');ok(await has(a,'#recipes','No favorites yet'),'says how to start when nothing has a star');await a.click('#recipes [data-a=nofilt]');
