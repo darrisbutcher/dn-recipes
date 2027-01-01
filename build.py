@@ -6,12 +6,12 @@ import re
 s,k=re.subn(r'<meta name="claude:search"[^>]*>\n','',s); assert k==1
 r('content="width=device-width,initial-scale=1">','''content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#ffd43a" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#4a3500" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#03130b">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="DN Recipes"><meta name="apple-mobile-web-app-capable" content="yes">''')
 r('[hidden]{display:none!important}','''[hidden]{display:none!important}
 header,#net{padding-top:max(22px,env(safe-area-inset-top))}#net{padding-top:max(10px,env(safe-area-inset-top))}#net:not([hidden])~section>header{padding-top:22px}.dtop{padding-top:max(8px,env(safe-area-inset-top))}
-nav{padding-bottom:env(safe-area-inset-bottom)}main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}#toast{bottom:calc(82px + env(safe-area-inset-bottom))}
+nav{padding-bottom:env(safe-area-inset-bottom)}main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}#toast{bottom:calc(88px + env(safe-area-inset-bottom))}
 body:not(.in)>nav,body:not(.in)>section:not(#p-sign),body.in>#p-sign{display:none}
 #signf{max-width:420px;padding-top:20px}#signf .go{width:100%;margin-top:20px}
 #signm,#acctm{font-weight:600;min-height:24px;margin-top:12px}
@@ -110,7 +110,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch((
 r('Account and backup','Account and sharing',2)
 r('<main class="wrap" id="recipes">','<div class="wrap" id="inv"></div>\n<main class="wrap" id="recipes">')
 r('Use your Google account to open your recipes.','Use your Google account to open your recipes. If someone invited you, use the account they invited.')
-r('#signm,#acctm{','#inv:not(:empty){padding-top:14px}.inv{background:var(--field);border-radius:14px;padding:12px 14px;overflow-wrap:anywhere}.inv .row{margin-top:8px;flex-wrap:wrap}.inv+.inv{margin-top:8px}#shm{font-weight:600;margin-top:12px;overflow-wrap:anywhere}#shl li{border-bottom:1px solid var(--line)}#shl span{overflow-wrap:anywhere}#shm a{color:var(--red);display:inline-block;padding:10px 0}\n#signm,#acctm{')
+r('#signm,#acctm{','#inv:not(:empty){padding-top:14px}.inv{background:var(--field);border:1px solid var(--shade);padding:12px 14px;overflow-wrap:anywhere}.inv .row{margin-top:8px;flex-wrap:wrap}.inv+.inv{margin-top:8px}#shm{font-weight:600;margin-top:12px;overflow-wrap:anywhere}#shl li{border-bottom:1px solid var(--line)}#shl span{overflow-wrap:anywhere}#shm a{color:var(--red);display:inline-block;padding:10px 0}\n#signm,#acctm{')
 r('<h3 class="grp">Backup</h3>','<h3 class="grp">Sharing</h3><div id="shb"></div>\n<form id="shf"><label for="sh-e">Invite someone by their Google email</label><div class="row"><input id="sh-e" class="fill" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com"><button class="go" id="shi">Invite</button></div></form><div id="shm" role="status"></div>\n<h3 class="grp">Backup</h3>')
 r("$('acctm').textContent='';$('acct').showModal()","$('acctm').textContent='';$('shm').textContent='';$('acct').showModal()")
 r("const lost=e=>{","const lost=e=>{if(away()&&e?.code=='permission-denied')return leave();")
