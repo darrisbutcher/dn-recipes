@@ -102,10 +102,15 @@ function boot(){
   const wait=t=>{$('signw').textContent=t;$('signw').hidden=!t;$('signf').hidden=!!t},here=/^(localhost|127\\.0\\.0\\.1)$/.test(location.hostname);
   const config=window.FIREBASE_CONFIG;if(!config)return wait('This app is not connected to Firebase yet.');
   cloud=Cloud.connect(config,here&&new URLSearchParams(location.search).has('emulator'));
+  /* The app has a new address. Changes still waiting on this device are sent first, because they can't come along.
+     When that or the new address is out of reach, the app opens here as before and tries again next time. */
+  const moved=window.MOVED?.[location.hostname],later=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(no,ms))]);
+  async function move(){if(!moved||!navigator.onLine)return false;
+    try{$('signw').textContent='Opening the app at its new address…';await later(cloud.settled(),15000);await later(fetch(moved,{mode:'no-cors',cache:'no-store'}),8000);location.replace(moved);return true}catch{return false}}
   let back=cloud.fromGoogle().catch(e=>{$('signm').textContent=why(e)});
   cloud.onUser(async u=>{
-    if(!u){if(user)return location.reload();await back;if(!user&&!cloud.signedIn())wait('');return}
-    if(user)return;user=u;$('acctw').textContent=u.email;document.body.classList.add('in');draw();open()})}
+    if(!u){if(user)return location.reload();await back;if(!user&&!cloud.signedIn()&&!await move()&&!user)wait('');return}
+    if(user)return;user=u;if(await move())return;$('acctw').textContent=u.email;document.body.classList.add('in');draw();open()})}
 function open(){
   slowT=setTimeout(()=>net(navigator.onLine?'Your saved recipes are taking a while. Check your connection.':OFF),navigator.onLine?10000:0);
   db=cloud.database(user.uid,refused);
