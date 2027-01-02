@@ -1,7 +1,7 @@
 /* Connects the app to Firebase: sign-in, and a small database object that keeps everything under users/<account>/ */
 import {initializeApp} from 'firebase/app';
 import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,updateCurrentUser,onAuthStateChanged,signInWithCredential,OAuthProvider,signOut,connectAuthEmulator} from 'firebase/auth';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,onSnapshot,setDoc,deleteDoc,getDoc,getDocFromCache,getDocs,getDocsFromServer,writeBatch,query,where,arrayUnion,arrayRemove,connectFirestoreEmulator} from 'firebase/firestore';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,onSnapshot,setDoc,deleteDoc,getDoc,getDocFromCache,getDocs,getDocsFromServer,writeBatch,query,where,arrayUnion,arrayRemove,waitForPendingWrites,connectFirestoreEmulator} from 'firebase/firestore';
 import {getAI,getGenerativeModel,GoogleAIBackend,Schema} from 'firebase/ai';
 import {initializeAppCheck,ReCaptchaEnterpriseProvider} from 'firebase/app-check';
 
@@ -67,6 +67,8 @@ export function connect(config,emulator){
       if(!mine||h.get('state')!==mine.state||Date.now()-mine.at>9e5)throw{code:'stale'};
       await signInWithCredential(auth,new OAuthProvider('google.com').credential({idToken:h.get('id_token'),rawNonce:mine.raw}));return true},
     signedIn:()=>!!auth.currentUser,
+    /* Resolves once every change made on this device has reached the server. Offline, it waits. */
+    settled:()=>waitForPendingWrites(fs),
     signOut:()=>signOut(auth),
     /* shares/<account> lists the emails that may open that account's recipes. Only its owner can change it. */
     sharing(uid,email,onRefused){

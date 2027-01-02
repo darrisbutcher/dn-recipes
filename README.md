@@ -2,7 +2,7 @@
 
 A recipe box, meal planner and combined shopping list for a phone. Open it at https://dn-recipes.web.app/
 
-- `docs/` is the app itself. A push to `main` publishes it to Firebase Hosting (`.github/workflows/publish.yml`) and to the older address, https://darrisbutcher.github.io/dn-recipes/, through GitHub Pages.
+- `docs/` is the app itself. A push to `main` publishes it to Firebase Hosting (`.github/workflows/publish.yml`) and, through GitHub Pages, to the older address, https://darrisbutcher.github.io/dn-recipes/. There, the same files send any unsaved changes and then forward to the new address (`MOVED` in `docs/config.js`), so keep both published.
 - Publishing uses no stored password or key. Google trusts this repository's `main` branch to act as `github-publish@dn-recipes.iam.gserviceaccount.com`, which may only change Firebase Hosting.
 - An address the app runs on has to be listed in three places: Google Auth Platform > Clients (return address), the reCAPTCHA key "DN Recipes app" (domain), and Firebase Hosting or GitHub Pages.
 - `src/` and `build.py` make `docs/index.html` and `docs/cloud.js`. Run `npm install`, then `npm run build`.
