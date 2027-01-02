@@ -105,11 +105,11 @@ await a.fill('#sh-e',' '+friend.toUpperCase());await a.click('#shi');ok(await ha
 ok(await has(g,'#inv',mail),'invited person sees the offer live');ok(!await g.locator('#recipes',{hasText:'Chili'}).count(),'and nothing opens by itself');await g.screenshot({path:'shots/offer.png'});
 await g.click('#inv [data-a=openbox]');ok(await has(g,'#recipes','Chili'),'invited person opens the recipes');await g.screenshot({path:'shots/shared.png'});
 await a.click('nav [data-t=recipes]');await tab(a,'shop');await tab(g,'shop');ok(await has(g,'#shop .amt','3 lb'),'sees the same list');
-const row=(p,t)=>p.locator('#shop .tick',{hasText:t}),on=(p,t)=>p.locator('#shop .tick[aria-checked=true]',{hasText:t}).waitFor({timeout:15000}).then(()=>1,()=>0);
-if(await row(a,'Onion').getAttribute('aria-checked')=='true')await row(a,'Onion').click();await g.locator('#shop .tick[aria-checked=false]',{hasText:'Onion'}).waitFor();
+const row=(p,t)=>p.locator('#shop .item',{hasText:t}).locator('.tick'),on=(p,t)=>p.locator('#shop .item:has([aria-checked=true])',{hasText:t}).waitFor({timeout:15000}).then(()=>1,()=>0);
+if(await row(a,'Onion').getAttribute('aria-checked')=='true')await row(a,'Onion').click();await g.locator('#shop .item:has([aria-checked=false])',{hasText:'Onion'}).waitFor();
 await a.context().setOffline(true);await row(a,'Lemons').click();await a.fill('#extra','5 limes');await a.press('#extra','Enter');await row(g,'Onion').click();await g.fill('#extra','bread');await g.press('#extra','Enter');await g.waitForTimeout(500);await a.context().setOffline(false);
 ok(await on(g,'Lemons')&&await on(a,'Onion')&&await on(g,'Onion')&&await on(a,'Lemons'),'ticks made apart are both kept');ok(await has(a,'#shop','Bread')&&await has(g,'#shop','Limes')&&await has(a,'#shop','Limes'),'items added apart are both kept');
-await row(g,'Lemons').click();ok(await a.locator('#shop .tick[aria-checked=false]',{hasText:'Lemons'}).waitFor().then(()=>1,()=>0),'untick reaches the owner');
+await row(g,'Lemons').click();ok(await a.locator('#shop .item:has([aria-checked=false])',{hasText:'Lemons'}).waitFor().then(()=>1,()=>0),'untick reaches the owner');
 await tab(g,'week');await g.locator('[data-a=more]').first().click();await tab(a,'week');ok(await has(a,'#week .step','5 servings'),'plan change reaches the owner');
 await tab(g,'recipes');await g.click('#p-recipes header [data-a=new]');await g.fill('#f-name','Friend soup');await g.fill('#f-ing','1 leek');await g.click('#eds');await tab(a,'recipes');ok(await has(a,'#recipes','Friend soup'),'recipe added by the invited person reaches the owner');
 await g.reload();ok(await has(g,'#recipes','Chili'),'shared recipes stay open after reload');

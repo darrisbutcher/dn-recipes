@@ -53,13 +53,14 @@ ul{list-style:none;margin:0;padding:0}
 .step button,.x{width:44px;padding:0;font-size:22px;line-height:1}
 .grp{margin:24px 0 2px}
 .item{display:flex;align-items:center;border-bottom:1px solid var(--line)}
-.tick{flex:1;display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;text-align:start;padding:10px 0;font-weight:400;border-radius:0}
+.tick{align-self:stretch;flex:none;width:56px;margin-left:-16px;padding:0 12px 0 16px;border-radius:0;display:grid;align-items:center}
 .tick i{width:28px;height:28px;border:2px solid var(--edge);border-radius:9px;display:grid;place-items:center}
-.tick b{font-weight:600;font-size:17px;overflow-wrap:anywhere}.tick small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
-.tick .amt{font-weight:700;text-align:end;max-width:42vw}
+.what{flex:1;min-width:0;min-height:56px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;text-align:start;padding:10px 0;font-weight:400;border-radius:0}
+.what b{font-weight:600;font-size:17px;overflow-wrap:anywhere}.what small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+.what .amt{font-weight:700;text-align:end;max-width:42vw}
 .tick[aria-checked=true] i{background:var(--red);border-color:var(--red)}
 .tick[aria-checked=true] i::after{content:"";width:12px;height:6px;border:solid var(--onred);border-width:0 0 3px 3px;transform:translateY(-2px) rotate(-45deg)}
-.tick[aria-checked=true] b,.tick[aria-checked=true] .amt{text-decoration:line-through;color:var(--soft)}
+.tick[aria-checked=true]+.what b,.tick[aria-checked=true]+.what .amt{text-decoration:line-through;color:var(--soft)}
 .bar{height:10px;border-radius:9px;background:var(--bg);overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
 .sub{font-size:15px;font-weight:600;color:var(--soft);margin:10px 0 6px}
 .cat{font-size:22px;border-bottom:1px solid var(--line)}.cat .soft{font:500 15px Figtree,system-ui,sans-serif}
@@ -141,6 +142,7 @@ body:not(.in)>nav,body:not(.in)>section:not(#p-sign),body.in>#p-sign{display:non
 
 <dialog id="pick" aria-label="Choose a recipe"><div class="dtop"><h3 id="pickt"></h3><button data-a="close">Close</button></div><div class="dbody"><div class="row"><input id="pfind" class="fill" type="search" placeholder="Name or ingredient" aria-label="Search recipes to add" autocomplete="off"><button class="ghost star" id="pfinds" data-a="filt" data-id="pfind" data-i="fav" data-k="1" aria-label="Show only favorites" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L2.9 9.7l6.3-.9z"/></svg></button><button class="ghost" id="pfindb" data-a="filts" data-id="pfind" aria-expanded="false" aria-controls="pfindf">Filters</button></div><div id="pfindf" class="filt" style="margin-top:14px" hidden></div><div id="pickb"></div></div></dialog>
 
+<dialog id="recs" aria-labelledby="recst"><div class="dtop"><h3 id="recst"></h3><button data-a="close">Close</button></div><div class="dbody" id="recsb"></div></dialog>
 <dialog id="dates" aria-labelledby="dtt"><div class="dtop"><button data-a="close">Cancel</button><h3 id="dtt">Plan dates</h3><button class="go" data-a="setdates">Use these</button></div><div class="dbody">
 <p class="lab" style="margin-top:0">How long</p><div class="row" style="flex-wrap:wrap"><button class="ghost" data-a="len" data-n="7">1 week</button><button class="ghost" data-a="len" data-n="14">2 weeks</button><button class="ghost" data-a="len" data-n="21">3 weeks</button></div>
 <label for="d-n">Number of days</label><div class="row"><button class="ghost x" data-a="len" data-by="-1" aria-label="One day fewer">−</button><input id="d-n" type="number" inputmode="numeric" min="1" max="62" style="width:90px;text-align:center"><button class="ghost x" data-a="len" data-by="1" aria-label="One day more">+</button></div>
@@ -253,10 +255,10 @@ const met=(v,a,b)=>v>=1000?Math.round(v/10)/100+' '+b:Math.round(v*10)/10+' '+a;
 /* entries: [{line, factor, from}] -> merged shopping lines, one per ingredient */
 function combine(entries){
   const by=new Map;
-  for(const{line,factor=1,from}of entries){
+  for(const{line,factor=1,from,id}of entries){
     const p=parseLine(line);if(!p||p.head)continue;
-    let g=by.get(p.key);if(!g)by.set(p.key,g={key:p.key,names:[],vol:{},wt:{},ct:new Map,some:false,from:[]});
-    g.names.push(p.name);if(!g.from.includes(from))g.from.push(from);
+    let g=by.get(p.key);if(!g)by.set(p.key,g={key:p.key,names:[],vol:{},wt:{},ct:new Map,some:false,from:[],ids:[]});
+    g.names.push(p.name);if(!g.from.includes(from))g.from.push(from);if(id&&!g.ids.includes(id))g.ids.push(id);
     if(!p.parts.length)g.some=true;
     for(const[q,[id,kind,size]]of p.parts){const v=q*factor;
       if(kind=='ct')g.ct.set(id,(g.ct.get(id)||0)+v);
@@ -273,7 +275,7 @@ function combine(entries){
     const sorted=[...names].sort((x,y)=>y.length-x.length);
     let name=whole>1?sorted.find(n=>/s$/i.test(n))||names[0]:names[0];
     name=name[0].toUpperCase()+name.slice(1);
-    return{key:g.key,name,amount:a.join(' + '),from:g.from,group:aisle(g.key)}}).sort((a,b)=>a.name.localeCompare(b.name))}
+    return{key:g.key,name,amount:a.join(' + '),from:g.from,ids:g.ids,group:aisle(g.key)}}).sort((a,b)=>a.name.localeCompare(b.name))}
 /* The same ingredient line for k times the servings, keeping its wording. Sizes ("14 oz can", "1-inch") and "to taste" stay as written. */
 const RN='(?:\\d+-\\d\\/\\d+|\\d+\\s*[½⅓⅔¼¾⅛⅜⅝⅞⅕⅙]|[½⅓⅔¼¾⅛⅜⅝⅞⅕⅙]|\\d+\\s+\\d+[\\/⁄]\\d+|\\d+[\\/⁄]\\d+|\\d{1,3}(?:,\\d{3})+|\\d*\\.\\d+|\\d+)(?![\\d\\/⁄%])';
 const rnum=t=>num(t.replace(/,/g,'').replace(/⁄/g,'/').replace(/-/,' ').replace(/[½⅓⅔¼¾⅛⅜⅝⅞⅕⅙]/g,c=>' '+FR[c]));
@@ -441,7 +443,7 @@ function home(){follow=true;const[a,n]=current();if(a!=start||n!=len||!list){sta
 /* ---- drawing ---- */
 const meals=d=>{const[o,w]=spot(d);return(o?.data.days?.[w]||[]).filter(m=>R(m.r))};
 function shopping(){
-  const e=[];for(let d=0;d<len;d++)for(const m of meals(d)){const r=R(m.r);for(const l of lines(r.ingredients))e.push({line:l,factor:m.s/(r.servings||m.s),from:r.name})}
+  const e=[];for(let d=0;d<len;d++)for(const m of meals(d)){const r=R(m.r);for(const l of lines(r.ingredients))e.push({line:l,factor:m.s/(r.servings||m.s),from:r.name,id:r.id})}
   for(const x of list?.data.extras||[])e.push({line:x.t,from:'Added by you'});
   return combine(e)}
 const ticked=i=>(list?.data.checked||[]).some(c=>c.k==i.key&&c.a==i.amount);
@@ -523,7 +525,8 @@ function draw(){
     return`<div class="day${iso(dt)==today?' today':''}"><div class="row"><h3 class="fill">${fmt(dt,{weekday:'long'})} <span class="soft">${fmt(dt,{month:'short',day:'numeric'})}</span></h3><button class="ghost" data-a="add" data-d="${d}" aria-label="Add a recipe on ${dayName(d)}">Add</button></div>`+ms.map((m,i)=>{const r=R(m.r);return!r?'':`<div class="meal">${pic(r)}<button class="nm" data-a="open" data-id="${esc(r.id)}">${esc(r.name)}</button><button class="x" data-a="rm" data-d="${d}" data-i="${i}" aria-label="Remove ${esc(r.name)}">×</button><div class="step"><button class="x" data-a="less" data-d="${d}" data-i="${i}" aria-label="Fewer servings"${m.s<=1?' disabled':''}>−</button><span>${m.s} serving${m.s==1?'':'s'}</span><button class="x" data-a="more" data-d="${d}" data-i="${i}" aria-label="More servings">+</button></div></div>`}).join('')+'</div>'}).join('')+'<p style="padding:20px 0"><button class="go" style="width:100%" data-a="tab" data-t="shop">See the shopping list</button></p>');
   const it=loading||!list?[]:shopping(),ex=list?.data.extras||[],at=i=>list.data.checked.findLastIndex(c=>c.k==i.key&&c.a==i.amount);
   const pulled=it.filter(ticked).sort((a,b)=>at(b)-at(a)),done=pulled.length; // the latest one pulled comes first
-  const row=i=>`<div class="item"><button class="tick" role="checkbox" aria-checked="${ticked(i)}" data-a="tick" data-k="${esc(i.key)}"><i></i><span><b>${esc(i.name)}</b><small>${esc(i.from.join(', '))}</small></span><span class="amt">${esc(i.amount)}</span></button>${ex.some(x=>parseLine(x.t)?.key==i.key)?`<button class="x" data-a="unx" data-k="${esc(i.key)}" aria-label="Remove the ${esc(i.name)} you added">×</button>`:''}</div>`;
+  const what=i=>`<span><b>${esc(i.name)}</b><small>${esc(i.from.join(', '))}</small></span><span class="amt">${esc(i.amount)}</span>`;
+  const row=i=>`<div class="item"><button class="tick" role="checkbox" aria-checked="${ticked(i)}" data-a="tick" data-k="${esc(i.key)}" aria-label="${esc(i.name)}"><i></i></button>${i.ids.length?`<button class="what" data-a="recs" data-k="${esc(i.key)}">${what(i)}</button>`:`<div class="what">${what(i)}</div>`}${ex.some(x=>parseLine(x.t)?.key==i.key)?`<button class="x" data-a="unx" data-k="${esc(i.key)}" aria-label="Remove the ${esc(i.name)} you added">×</button>`:''}</div>`;
   put('prog',it.length?`<p style="margin-bottom:6px"><b>${done} of ${it.length}</b> pulled</p><div class="bar"><i style="width:${done/it.length*100}%"></i></div>`:'');
   put('shop',loading?wait:!it.length?none('Nothing to buy yet','Put recipes on your plan and everything they need shows up here, added together.','<button class="go" data-a="tab" data-t="week">Choose recipes</button>'):
     AISLES.map(a=>{const g=it.filter(i=>i.group==a&&!ticked(i));return g.length?`<h3 class="grp">${a}</h3>`+g.map(row).join(''):''}).join('')+
@@ -672,6 +675,9 @@ const acts={
   choose:b=>{if(addMeal(pickDay,b.dataset.id))$('pick').close()},put:b=>addMeal(+b.dataset.d,viewing,times),times:b=>{times=+b.dataset.k;drawView()},
   rm:b=>{const[p,d]=spot(+b.dataset.d);if(!can(p))return;const i=+b.dataset.i,[m]=p.data.days[d].splice(i,1);save(p,day(p,d));toast('Removed '+(R(m.r)?.name||'recipe'),'Undo',()=>{((p.data.days??={})[d]??=[]).splice(i,0,m);save(p,day(p,d))})},
   less:b=>step(b,-1),more:b=>step(b,1),
+  recs:b=>{const i=shopping().find(x=>x.key==b.dataset.k),rs=(i?.ids||[]).map(R).filter(Boolean);if(rs.length<2)return rs[0]&&acts.open({dataset:{id:rs[0].id}}); // one recipe opens right away, several ask which
+    $('recst').textContent=i.name+' is used in';put('recsb',cards(rs,'openrec'));$('recs').showModal();$('recs').scrollTop=0},
+  openrec:b=>{$('recs').close();if(R(b.dataset.id))acts.open(b)},
   tick:b=>{if(!can(list))return;const i=shopping().find(x=>x.key==b.dataset.k);if(!i)return;const on=ticked(i);const was=list.data.checked||[],c={k:i.key,a:i.amount};list.data.checked=on?was.filter(c=>c.k!=i.key):[...was,c];save(list,{checked:on?Cloud.less(...was.filter(c=>c.k==i.key)):Cloud.plus(c)})},
   unx:b=>{if(!can(list))return;const o=list,mine=x=>parseLine(x.t)?.key==b.dataset.k,gone=o.data.extras.filter(mine);if(!gone.length)return;o.data.extras=o.data.extras.filter(x=>!mine(x));save(o,{extras:Cloud.less(...gone)});toast('Removed the one you added','Undo',()=>{(o.data.extras??=[]).push(...gone);save(o,{extras:Cloud.plus(...gone)})})},
   untick:()=>{if(!can(list))return;const o=list,was=o.data.checked;o.data.checked=[];save(o,{checked:[]});toast('Everything unticked','Undo',()=>{if(!was?.length)return;(o.data.checked??=[]).push(...was);save(o,{checked:Cloud.plus(...was)})})},
