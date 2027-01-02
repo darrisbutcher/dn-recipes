@@ -155,7 +155,7 @@ body:not(.in)>nav,body:not(.in)>section:not(#p-sign),body.in>#p-sign{display:non
 <div id="shot" hidden><p class="lab">Your photo</p><p class="soft" id="shoth"></p><img id="shoti" alt="Your photo of the recipe"></div>
 <p class="lab" id="scanl">Or use text you already copied</p><button class="go" data-a="paste" style="width:100%">Paste the text</button>
 <textarea id="f-scan" rows="5" style="margin-top:10px" aria-labelledby="scanl" placeholder="You can also type or paste here"></textarea>
-<button class="ghost" data-a="sort" style="width:100%;margin-top:8px">Fill in the recipe</button><p class="soft" style="margin-top:8px">The photo is read on this device. It is not sent anywhere or saved. Printed recipes work best.</p></div>
+<button class="ghost" data-a="sort" style="width:100%;margin-top:8px">Fill in the recipe</button><p class="soft" id="scanp" style="margin-top:8px"></p></div>
 <label for="f-name">Name</label><input id="f-name" autocomplete="off" maxlength="120">
 <p class="lab">Photo of the finished dish (optional)</p><p class="soft" style="margin-bottom:8px">Shown with the recipe. It does not fill anything in.</p>
 <img id="dishi" class="dish" alt="Photo of the finished dish" hidden><div class="row" style="flex-wrap:wrap"><button class="ghost" id="dishb" data-a="dish">Add a dish photo</button><button class="link" id="dishx" data-a="undish" hidden>Remove photo</button></div>
@@ -544,7 +544,7 @@ function hush(){const e=$('toast');e.classList.remove('on');try{e.hidePopover()}
 function openEd(r,draft){edit={id:r?.id||null,was:null,cats:draft?draft.cats||[]:r?[...catsOf(r)]:[]};$('edt').textContent=r?'Edit recipe':'New recipe';$('eddel').hidden=!r;
   const v=draft||{name:r?.name||'',cat:'',serv:String(r?.servings||4),ing:r?.ingredients||'',steps:r?.steps||''};
   $('f-name').value=v.name;$('f-cat').value=v.cat||'';drawCats();drawDish();$('dishm').textContent='';$('f-serv').value=v.serv;$('f-ing').value=v.ing;$('f-steps').value=v.steps;
-  $('err').textContent='';$('edx').textContent='Cancel';$('eds').disabled=false;$('eds').textContent='Save';preview();showScan(false);$('f-scan').value=v.scan||'';$('scanm').textContent='';$('unscan').hidden=true;showShot();$('shootb').disabled=false;$('shootb').textContent='Take or choose a photo';
+  $('err').textContent='';$('edx').textContent='Cancel';$('eds').disabled=false;$('eds').textContent='Save';preview();showScan(false);$('f-scan').value=v.scan||'';$('scanm').textContent='';$('unscan').hidden=true;showShot();$('scanp').textContent=window.PHOTO_READER?'Your photo is sent to Google’s AI to be read. Google may keep it, have people look at it and use it to improve its products, so leave out anything private. This app does not save it.':'The photo is read on this device. It is not sent anywhere or saved. Printed recipes work best.';$('shootb').disabled=false;$('shootb').textContent='Take or choose a photo';
   edit.was=draft?draft.was:JSON.stringify(form());$('ed').showModal();$('ed').scrollTop=0}
 /* ---- the text of a whole recipe, scanned or pasted, sorted into the form. Nothing is saved until the person taps Save. ---- */
 const IPHONE=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
@@ -575,19 +575,34 @@ async function readText(f,tell){
 async function readShot(f){
   const me=edit,b=$('shootb'),say=t=>{$('scanm').textContent=t};if(b.disabled)return;
   showShot(f);b.disabled=true;b.textContent='Reading the photo…';say('');$('unscan').hidden=true;
-  let m='';
-  try{const{text,sure}=await readText(f,n=>{if(edit==me)b.textContent=`Reading the photo… ${n}%`});if(edit!=me)return;
+  let m='',why='';
+  try{
+    if(window.PHOTO_READER&&cloud&&navigator.onLine){
+      const jpeg=(await canvasOf(f,2000)).toDataURL('image/jpeg',.85).split(',')[1];
+      const got=await cloud.readRecipe(jpeg,window.PHOTO_READER).catch(e=>{why=e?.code=='busy'?'Google’s reader has reached its free limit for now, so this device read the photo instead. ':'Google’s reader could not be reached, so this device read the photo instead. '});
+      if(edit!=me)return;
+      if(got){const g=fromAI(got);if(!g.ingredients&&!g.steps){m='No recipe could be read in that photo. Try a closer, brighter photo.';return}
+        fill(g,[g.name,g.servings?'Serves '+g.servings:'',g.ingredients?'Ingredients\n'+g.ingredients:'',g.steps?'Directions\n'+g.steps:''].filter(Boolean).join('\n'));
+        m=$('scanm').textContent+((g.ingredients+g.steps).includes('[?]')?' Anything it could not read is marked [?].':'')+' Tap Fill in from a photo to see your photo again.';return}}
+    const{text,sure}=await readText(f,n=>{if(edit==me)b.textContent=`Reading the photo… ${n}%`});if(edit!=me)return;
     const g=sortRecipe(text),help=IPHONE?' Try the steps next to your photo, or a closer, brighter photo.':' Try a closer, brighter photo, or type it in.';
     if(!g.ingredients&&!g.steps)m='No recipe could be read in that photo.'+help;
     else if(sure<75){$('f-scan').value=text;m='This was hard to read, so the form was not filled in. What was read is in the box, where you can correct it.'+help}
     else{$('f-scan').value=text;useScan();m=$('scanm').textContent+' Look closely at the amounts, above all fractions like 1/2.'+(($('f-ing').value+$('f-steps').value).includes('[?]')?' An amount it could not read is marked [?].':'')+' Tap Fill in from a photo to see your photo again.'}}
   catch(e){if(edit==me){if(e?.code=='photo'){showShot();m='That photo could not be opened. Try another one.'}else m='The photo could not be read just now. Check your connection and try again.'}}
-  finally{if(edit==me){b.disabled=false;b.textContent='Take or choose a photo';say(m)}}}
+  finally{if(edit==me){b.disabled=false;b.textContent='Take or choose a photo';say(why&&m?why+m:m)}}}
+/* The AI's answer, held to the same limits as anything typed */
+function fromAI(j){const T=(v,n)=>String(v??'').trim().slice(0,n),L=(v,n)=>T([].concat(v??[]).map(x=>T(x,2000).replace(/\s*\n\s*/g,' ')).filter(Boolean).join('\n'),n),s=Math.round(+j?.servings);
+  return{name:T(j?.name,120).replace(/\s+/g,' '),servings:s>=1&&s<=99?s:0,ingredients:L(j?.ingredients,5e4),steps:L(j?.directions,1e5)}}
 function showScan(on){$('scan').hidden=!on;$('scanb').setAttribute('aria-expanded',on)}
 let unscan=null;
 function useScan(){
-  const text=$('f-scan').value,say=t=>{$('scanm').textContent=t},g=sortRecipe(text),before=form();
-  if(!g.ingredients&&!g.steps)return say(text.trim()?'No ingredients or directions were found in that text.':'Scan or paste the recipe into the box first.');
+  const text=$('f-scan').value,g=sortRecipe(text);
+  if(!g.ingredients&&!g.steps){$('scanm').textContent=text.trim()?'No ingredients or directions were found in that text.':'Scan or paste the recipe into the box first.';return}
+  fill(g,text)}
+/* text: what Undo puts back in the box */
+function fill(g,text){
+  const say=t=>{$('scanm').textContent=t},before=form();
   /* added after what is already typed, so a second page or a typed line is never lost */
   const more=!!(before.ing.trim()||before.steps.trim()),join=(id,t)=>{if(t)$(id).value=[$(id).value.trim(),t].filter(Boolean).join('\n')};
   if(!before.name.trim())$('f-name').value=g.name;join('f-ing',g.ingredients);join('f-steps',g.steps);
