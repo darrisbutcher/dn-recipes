@@ -64,6 +64,7 @@ ul{list-style:none;margin:0;padding:0}
 .cat button::after{content:"";flex:none;width:9px;height:9px;margin:0 8px;border:solid var(--red);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg)}.cat [aria-expanded=true]::after{transform:translateY(-3px) rotate(45deg)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{background:var(--field);font-weight:500;padding:0 14px;max-width:100%;overflow-wrap:anywhere}header .chips button{background:var(--bg);color:var(--ink)}
 .chips button[aria-pressed=true],header .chips button[aria-pressed=true]{background:var(--red);color:var(--onred)}
+.serv{display:grid;grid-template-columns:repeat(4,1fr)}.serv button{padding:0;font-size:18px;font-weight:700}
 .filt .lab{margin:12px 0 6px}.filt .lab:first-child{margin-top:0}.found{padding-top:12px}
 .none{text-align:center;padding:44px 8px;display:grid;gap:14px;justify-items:center}.none svg{width:170px;height:170px}
 .none p{max-width:34ch}
@@ -244,6 +245,45 @@ function combine(entries){
     let name=whole>1?sorted.find(n=>/s$/i.test(n))||names[0]:names[0];
     name=name[0].toUpperCase()+name.slice(1);
     return{key:g.key,name,amount:a.join(' + '),from:g.from,group:aisle(g.key)}}).sort((a,b)=>a.name.localeCompare(b.name))}
+/* The same ingredient line for k times the servings, keeping its wording. Sizes ("14 oz can", "1-inch") and "to taste" stay as written. */
+const RN='(?:\\d+-\\d\\/\\d+|\\d+\\s*[½⅓⅔¼¾⅛⅜⅝⅞⅕⅙]|[½⅓⅔¼¾⅛⅜⅝⅞⅕⅙]|\\d+\\s+\\d+[\\/⁄]\\d+|\\d+[\\/⁄]\\d+|\\d{1,3}(?:,\\d{3})+|\\d*\\.\\d+|\\d+)(?![\\d\\/⁄%])';
+const rnum=t=>num(t.replace(/,/g,'').replace(/⁄/g,'/').replace(/-/,' ').replace(/[½⅓⅔¼¾⅛⅜⅝⅞⅕⅙]/g,c=>' '+FR[c]));
+const pretty=v=>amount(v).replace(/(?:^|\s)(\d)\/(\d)$/,(m,a,b)=>Object.keys(FR).find(c=>FR[c]==a+'/'+b)||m);
+const BOX='(?:cans?|tins?|packages?|pkgs?|packs?|packets?|envelopes?|jars?|bottles?|bags?|box(?:es)?|containers?|cartons?|tubs?|blocks?|pieces?|fillets?|slices?|knobs?)\\b';
+const SIZED=new RegExp('^(?:\\s*-\\s*(?:fl\\.? ?oz|oz|ounces?|lbs?|pounds?|g|grams?|ml|liters?|quarts?|inch|in|minutes?|step|count)\\b|\\s*(?:"|”|°|inch(?:es)?\\b|minutes?\\b|count\\b)|\\s*(?:fl\\.? ?oz|oz|ounces?|lbs?|pounds?|g|grams?|ml|liters?)\\.?\\s+'+BOX+')','i');
+function scaleLine(line,k){
+  const s=String(line).trim();if(k==1||!s||parseLine(s)?.head)return s;
+  const range=new RegExp('^('+RN+')(\\s*(?:-|–|to|or)\\s*)('+RN+')','i'),one=new RegExp('^'+RN);
+  /* the amount at the start of t, as {len, text, v}; null when it is a size */
+  const at=t=>{let m=t.match(range);
+    if(m&&rnum(m[1])<rnum(m[3])&&!SIZED.test(t.slice(m[0].length)))return{len:m[0].length,text:pretty(rnum(m[1])*k)+m[2]+pretty(rnum(m[3])*k),v:rnum(m[3])};
+    m=t.match(one);return m&&!SIZED.test(t.slice(m[0].length))?{len:m[0].length,text:pretty(rnum(m[0])*k),v:rnum(m[0])}:null};
+  let out=s.match(/^[\s•▢☐*·–—-]*(?:(?:the )?(?:juice|zest)(?: (?:and|&) (?:juice|zest))? (?:of|from) )?/i)[0],t=s.slice(out.length),boxed=false;
+  const word=t.match(/^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve|half)\s+(?!few\b|little\b|lot\b|couple\b|bit\b)(?:(?:a|an)\s+)?/i);
+  let a=at(t),v;
+  if(a){out+=a.text;v=a.v;t=t.slice(a.len)}
+  else if(word){v=NUMW[word[1].toLowerCase()];out+=pretty(v*k)+' ';t=t.slice(word[0].length)}
+  else if(one.test(t)){if(!SIZED.test(t.slice(t.match(one)[0].length)))return s;out+=k+' × ';boxed=true} // "14 oz can tomatoes" is one can
+  else{ // "flour 2 cups"
+    const m=t.match(new RegExp('^(.*[a-z)][\\s:,x×-]+)('+RN+')(\\s*([a-z ]*)\\.?)$','i')),f=m&&m[4].trim()&&findUnit(m[4].trim());
+    return m&&(!m[4].trim()||f&&!f.rest)?out+m[1]+pretty(rnum(m[2])*k)+m[3]:s}
+  const ONES=/^(cup|teaspoon|tablespoon|pint|quart|gallon|ounce|pound|gram|liter|envelope|can|clove|bunch|slice|package|packet|stick|head|sprig|pinch|dash|stalk|piece|jar|bottle|bag|box|ear|sheet|handful|fillet|loaf|knob|cube|carton|container|splash|drizzle|rib)$/i;
+  if(v!=null){ // the word right after the amount: "1 cup" becomes "2 cups"
+    const m=t.match(new RegExp('^((?:\\s*\\(?'+RN+'[\\s-]*(?:oz|ounces?|lbs?|pounds?|g|ml)\\.?\\)?)?\\s*(?:(?:large|medium|small|big|heaping|scant)\\s+)?)([a-z]+)','i')),u=m&&U[m[2].toLowerCase()];
+    if(m&&(new RegExp('^'+BOX,'i').test(m[2])||u?.[1]=='ct'))boxed=true;
+    if(m&&v<=1&&v*k>1&&ONES.test(m[2])){
+      out+=m[1]+plural(m[2],2);t=t.slice(m[0].length)}}
+  /* amounts later in the line: "+ 2 T", "(or 2 small)", "about 4 cups". After a can or packet, a bare one is its size. */
+  const num1=new RegExp(RN,'g');let i=0,alt=false;
+  for(let m;num1.lastIndex=i,m=num1.exec(t);){
+    const before=t.slice(0,m.index),b=at(t.slice(m.index));out+=t.slice(i,m.index);
+    if(!b||/[\w#.-]$/.test(before)){out+=m[0];i=m.index+m[0].length;continue}
+    const next=t.slice(m.index+b.len),u=findUnit(next.trimStart()),or=/[(,;]\s*or\s+(?:use\s+)?$/i.test(before),plus=/(?:\+|\bplus)\s*$/i.test(before);if(or)alt=true;
+    const measure=u&&u.u[1]!='ct',each=/^\s*[a-z]*\.?\s*per\b/i.test(next)||measure&&/^[wg]/.test(u.u[1])&&/^each\b/i.test(u.rest);
+    const go=!each&&(or||plus&&u||new RegExp('^\\s+'+RN+'[\\s-]*(?:oz|ounces?)\\b','i').test(next)||measure&&(!boxed||alt)||alt&&u&&/\band\s+$/i.test(before)||!boxed&&/\b(?:from|about)\s+$/i.test(before));
+    out+=go?b.text:t.slice(m.index,m.index+b.len);i=m.index+b.len;
+    const w=go&&b.v<=1&&b.v*k>1&&t.slice(i).match(/^\s*([a-z]+)/i);if(w&&ONES.test(w[1])&&!new RegExp('^\\s+'+BOX,'i').test(t.slice(i+w[0].length))){out+=plural(w[0],2);i+=w[0].length}}
+  return out+t.slice(i)}
 const AISLES=['Produce','Meat and fish','Dairy and eggs','Pantry and everything else'];
 function aisle(k){
   if(/broth|stock|paste|sauce|powder|dried|canned|can |peanut butter|almond butter|coconut milk|coconut oil|oil|vinegar|black pepper|white pepper|pepper flake|cayenne|noodle|juice|jam|bouillon|ketchup|salsa|seasoning|chip|cracker|ground (?:cumin|ginger|cinnamon|coriander|cloves?)|crushed tomato|tomato puree|eggshell|ginger ale|corn(?:starch|meal| tortilla| starch| syrup)|kidney bean|black bean|baking/.test(k))return AISLES[3];
@@ -292,7 +332,7 @@ const weekOf=d=>iso(new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay()
 <script>
 {
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),clone=x=>JSON.parse(JSON.stringify(x));
-let db=null,recipes=[],gotRecipes=false,failed='',tab='recipes',start=weekOf(new Date),len=7,follow=true,plans=[],set=null,favs=null,list=null,viewing=null,edit=null,pickDay=null,undo=null,toastT=0,slowT=0;
+let db=null,recipes=[],gotRecipes=false,failed='',tab='recipes',start=weekOf(new Date),len=7,follow=true,plans=[],set=null,favs=null,list=null,viewing=null,times=1,edit=null,pickDay=null,undo=null,toastT=0,slowT=0;
 const R=id=>recipes.find(r=>r.id==id);
 const lines=t=>String(t||'').split('\n');
 
@@ -454,13 +494,13 @@ function draw(){
     AISLES.map(a=>{const g=it.filter(i=>i.group==a);return g.length?`<h3 class="grp">${a}</h3>`+g.map(i=>`<div class="item"><button class="tick" role="checkbox" aria-checked="${ticked(i)}" data-a="tick" data-k="${esc(i.key)}"><i></i><span><b>${esc(i.name)}</b><small>${esc(i.from.join(', '))}</small></span><span class="amt">${esc(i.amount)}</span></button>${ex.some(x=>parseLine(x.t)?.key==i.key)?`<button class="x" data-a="unx" data-k="${esc(i.key)}" aria-label="Remove the ${esc(i.name)} you added">×</button>`:''}</div>`).join(''):''}).join('')+
     `<div class="row" style="padding:22px 0;flex-wrap:wrap"><button class="ghost" data-a="copy">Copy list</button>${done?'<button class="ghost" data-a="untick">Untick everything</button>':''}</div>`);
   if(viewing)drawView()}
-function drawView(){const r=R(viewing);if(!r){$('view').close();return}
+function drawView(){const r=R(viewing);if(!r){$('view').close();return}const n=+r.servings||4;
   $('viewf').setAttribute('aria-pressed',isFav(r.id));
   const small=thumb(r);watchBig(small?r.id:null);put('viewp',small?`<img class="dish" src="${big||small}" alt="Photo of ${esc(r.name)}" decoding="sync">`:'');
-  put('viewb',`<div class="hero${small?' txt':''}"><div><h2>${esc(r.name)}</h2><p style="margin-top:8px">Serves ${esc(r.servings)}${catsOf(r).length?' · '+esc(catsOf(r).join(', ')):''}${r.sample?' · sample recipe':''}</p></div>${small?'':plate(r.ingredients,r.name)}</div><div class="dbody"><p class="lab" style="margin-top:0">Add to ${range()}</p><div class="days">${all().map(d=>`<button data-a="put" data-d="${d}" class="${meals(d).some(m=>m.r==r.id)?'on':''}" aria-label="Add to ${dayName(d)}">${fmt(dayAt(start,d),{weekday:'short'})}<br>${dayAt(start,d).getDate()}</button>`).join('')}</div><h3 class="grp">Ingredients</h3>${ing(r.ingredients,true)}${r.steps?`<h3 class="grp" style="margin-bottom:8px">Directions</h3><p class="prose">${esc(r.steps)}</p>`:''}</div>`)}
+  put('viewb',`<div class="hero${small?' txt':''}"><div><h2>${esc(r.name)}</h2><p style="margin-top:8px">Serves ${esc(r.servings)}${catsOf(r).length?' · '+esc(catsOf(r).join(', ')):''}${r.sample?' · sample recipe':''}</p></div>${small?'':plate(r.ingredients,r.name)}</div><div class="dbody"><p class="lab" style="margin-top:0">How many to cook for</p><div class="chips serv" role="group" aria-label="How many to cook for">${[1,2,3,4].map(k=>`<button data-a="times" data-k="${k}" aria-pressed="${k==times}">${n*k}</button>`).join('')}</div><p class="lab">Add to ${range()}</p><div class="days">${all().map(d=>`<button data-a="put" data-d="${d}" class="${meals(d).some(m=>m.r==r.id)?'on':''}" aria-label="Add to ${dayName(d)}">${fmt(dayAt(start,d),{weekday:'short'})}<br>${dayAt(start,d).getDate()}</button>`).join('')}</div><h3 class="grp">Ingredients${times>1?` for ${n*times}`:''}</h3>${ing(r.ingredients,true,times)}${r.steps?`<h3 class="grp" style="margin-bottom:8px">Directions</h3>${times>1?`<p class="soft" style="margin-bottom:10px">Any amounts, pan sizes and cooking times in here are still for ${n}.</p>`:''}<p class="prose">${esc(r.steps)}</p>`:''}</div>`)}
 /* keep=true shows each line as written; otherwise how the app reads it */
-function ing(text,keep){return'<ul class="ing">'+lines(text).map(l=>{const p=parseLine(l);if(!p)return'';if(p.head)return`<li class="hd">${esc(p.head)}</li>`;
-  if(keep)return`<li style="display:block">${esc(l.trim())}</li>`;
+function ing(text,keep,k=1){return'<ul class="ing">'+lines(text).map(l=>{const p=parseLine(l);if(!p)return'';if(p.head)return`<li class="hd">${esc(p.head)}</li>`;
+  if(keep)return`<li style="display:block">${esc(scaleLine(l,k))}</li>`;
   const c=combine([{line:l,from:''}])[0];return`<li><b>${esc(c.amount)||'–'}</b><span>${esc(c.name)}</span></li>`}).join('')+'</ul>'}
 function preview(){const t=$('f-ing').value;$('prev').innerHTML=t.trim()?`<p class="lab">How this will read on your shopping list</p>${ing(t)}`:''}
 
@@ -558,14 +598,14 @@ async function delEd(){const r=R(edit.id);if(!r)return;const{id,...body}=clone(r
   try{await write(()=>both(null,null));viewing=null;$('view').close();shutEd();
     toast('Deleted '+r.name,'Undo',()=>write(()=>both(body,full?{full}:null)).catch(()=>toast('Could not bring it back. Try adding it again.')))}
   catch(e){$('err').textContent='Not deleted. Check your connection and try again.';$('ed').scrollTop=0}}
-function addMeal(d,id){const[o,w]=spot(d);if(!can(o))return false;const r=R(id);((o.data.days??={})[w]??=[]).push({r:id,s:r.servings||4});save(o,day(o,w));toast(`${r.name} added to ${dayName(d)}`);return true}
+function addMeal(d,id,k=1){const[o,w]=spot(d);if(!can(o))return false;const r=R(id);((o.data.days??={})[w]??=[]).push({r:id,s:Math.min(99,(+r.servings||4)*k)});save(o,day(o,w));toast(`${r.name} added to ${dayName(d)}${k>1?` for ${Math.min(99,(+r.servings||4)*k)}`:''}`);return true}
 function drawPick(){drawFilters('pfind');$('pfindb').hidden=!recipes.length;put('pickb',recipes.length?found('pfind','choose'):none('No recipes yet','Add a recipe first, then put it on a day.','<button class="go" data-a="new">Add a recipe</button>'))}
 const redraw=w=>w=='find'?draw():drawPick();
 function showFilters(w,on){$(w+'f').hidden=!on;$(w+'b').setAttribute('aria-expanded',on)}
 function go(t){tab=t;draw();scrollTo(0,0)}
 const acts={
   tab:b=>go(b.dataset.t),new:()=>{$('pick').close();openEd()},close:b=>b.closest('dialog').close(),
-  open:b=>{viewing=b.dataset.id;$('viewb')._h='';drawView();$('view').showModal();$('view').scrollTop=0},
+  open:b=>{viewing=b.dataset.id;times=1;$('viewb')._h='';drawView();$('view').showModal();$('view').scrollTop=0},
   edit:()=>openEd(R(viewing)),cancel:tryCancel,save:saveEd,scan:()=>{const on=$('scan').hidden;showScan(on);$('scanm').textContent='';$('unscan').hidden=true},sort:useScan,shoot:()=>$('f-shot').click(),dish:()=>$('f-dish').click(),undish:noDish,paste:pasteScan,unscan:()=>unscan(),del:delEd,
   wk:b=>{start=iso(dayAt(start,len*b.dataset.d));follow=false;openPlan()},now:home,
   dates:()=>{showDates(start,len);$('dates').showModal();$('dates').scrollTop=0},
@@ -578,7 +618,7 @@ const acts={
   nofilt:b=>{F[b.dataset.id]=blank();redraw(b.dataset.id);$(b.dataset.id+'b').focus()},
   cat:b=>{const c=b.dataset.k,has=edit.cats.some(x=>low(x)==low(c));edit.cats=has?edit.cats.filter(x=>low(x)!=low(c)):sortCats([...edit.cats,c]);drawCats()},addcat:()=>{addCat();$('f-cat').focus()},
   add:b=>{pickDay=+b.dataset.d;$('pfind').value='';F.pfind=blank();OPEN.pfind.clear();SHUT.pfind.clear();showFilters('pfind',false);$('pickt').textContent='Add to '+dayName(pickDay,'short');drawPick();$('pick').showModal();$('pick').scrollTop=0},
-  choose:b=>{if(addMeal(pickDay,b.dataset.id))$('pick').close()},put:b=>addMeal(+b.dataset.d,viewing),
+  choose:b=>{if(addMeal(pickDay,b.dataset.id))$('pick').close()},put:b=>addMeal(+b.dataset.d,viewing,times),times:b=>{times=+b.dataset.k;drawView()},
   rm:b=>{const[p,d]=spot(+b.dataset.d);if(!can(p))return;const i=+b.dataset.i,[m]=p.data.days[d].splice(i,1);save(p,day(p,d));toast('Removed '+(R(m.r)?.name||'recipe'),'Undo',()=>{((p.data.days??={})[d]??=[]).splice(i,0,m);save(p,day(p,d))})},
   less:b=>step(b,-1),more:b=>step(b,1),
   tick:b=>{if(!can(list))return;const i=shopping().find(x=>x.key==b.dataset.k);if(!i)return;const on=ticked(i);const was=list.data.checked||[],c={k:i.key,a:i.amount};list.data.checked=on?was.filter(c=>c.k!=i.key):[...was,c];save(list,{checked:on?Cloud.less(...was.filter(c=>c.k==i.key)):Cloud.plus(c)})},
