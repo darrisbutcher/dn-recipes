@@ -550,7 +550,7 @@ async function readShot(f){
       if(edit!=me)return;
       if(got){const g=fromAI(got);if(!g.ingredients&&!g.steps){m='No recipe could be read in that photo. Try a closer, brighter photo.';return}
         fill(g,[g.name,g.servings?'Serves '+g.servings:'',g.ingredients?'Ingredients\n'+g.ingredients:'',g.steps?'Directions\n'+g.steps:''].filter(Boolean).join('\n'));
-        m=$('scanm').textContent+((g.ingredients+g.steps).includes('[?]')?' Anything it could not read is marked [?].':'')+' Tap Fill in from a photo to see your photo again.';return}}
+        m=$('scanm').textContent+' Look closely at small fractions like 2/3.'+((g.ingredients+g.steps).includes('[?]')?' Anything it could not read is marked [?].':'')+' Tap Fill in from a photo to see your photo again.';return}}
     const{text,sure}=await readText(f,n=>{if(edit==me)b.textContent=`Reading the photo… ${n}%`});if(edit!=me)return;
     const g=sortRecipe(text),help=IPHONE?' Try the steps next to your photo, or a closer, brighter photo.':' Try a closer, brighter photo, or type it in.';
     if(!g.ingredients&&!g.steps)m='No recipe could be read in that photo.'+help;
