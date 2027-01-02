@@ -81,6 +81,17 @@ await c2.screenshot({path:'shots/scanned.png'});ok(!await c2.locator('#recipes',
 await c2.click('#unscan');ok(await val('scan')==card&&!await val('ing')&&!await val('name')&&await val('serv')=='4','undo puts the text back');await c2.click('[data-a=sort]');
 await c2.click('#scanb');await c2.fill('#f-scan','Ingredients\n1 egg');await c2.click('[data-a=sort]');ok(await has(c2,'#scanm','Added below')&&await val('ing')=='2 cups flour\n1 tsp salt\n1 egg'&&await val('serv')=='12','a second page is added, nothing is lost');
 await c2.click('#eds');ok(await has(c2,'#recipes','Nana <b>rolls</b>'),'and it saves like any recipe');
+// the same photo button with Google's AI, using a stand-in for it
+await c2.evaluate(()=>{window.PHOTO_READER={models:['one','two']}});
+let asks=[],answer=()=>({});await c2.route('https://firebasevertexai.googleapis.com/**',r=>{const q=r.request(),model=q.url().match(/models\/([^:]+)/)[1],x=answer(model);asks.push({model,body:q.postDataJSON(),auth:q.headers().authorization});
+  r.fulfill({status:x.status||200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(x.status?{error:{code:x.status,message:'no'}}:{candidates:[{index:0,finishReason:'STOP',content:{role:'model',parts:[{text:JSON.stringify(x)}]}}]})})});
+const rolls={name:'Nana <i>buns</i>',servings:12,ingredients:['For the dough:','2 cups flour','[?] tsp salt'],directions:['Mix.','Bake at 375 F.']},page=await draw('Lemon Rice\nServes 6\n2 cups rice\n1 lemon\nDirections\nBoil the rice, then add the lemon.');
+await c2.click('#p-recipes header [data-a=new]');await c2.click('#scanb');ok(await has(c2,'#scanp','sent to Google'),'says where the photo goes');
+answer=()=>({name:'',servings:0,ingredients:[],directions:[]});await shot('x.png',page);ok(await done('No recipe could be read'),'the AI finding no recipe is explained');
+asks=[];answer=m=>m=='one'?{status:429}:rolls;await shot('x.png',page);ok(await done('marked [?]')&&await val('name')==rolls.name&&await val('serv')=='12'&&await val('ing')==rolls.ingredients.join('\n')&&await val('steps')=='Mix.\nBake at 375 F.','the AI fills in every field');
+const im=asks[0].body.contents[0].parts.find(x=>x.inlineData).inlineData;ok(asks.map(x=>x.model).join()=='one,two'&&im.mimeType=='image/jpeg'&&/^Firebase .{20}/.test(asks[1].auth||''),'past one limit the next model is asked, as the signed-in account');
+await c2.click('#unscan');ok(!await val('ing')&&(await val('scan')).includes('2 cups flour'),'undo works for it too');await c2.fill('#f-scan','');
+answer=()=>({status:429});await shot('x.png',page);ok(await done('free limit for now')&&await val('name')=='Lemon Rice','past every limit the device reads it');await c2.click('#edx');await c2.click('#edx');
 // offline: change, reload without a connection, reconnect
 await a.evaluate(()=>navigator.serviceWorker.ready);await a.reload();await has(a,'#recipes','Chili');await tab(a,'shop');await has(a,'#shop','onion');
 await a.context().setOffline(true);ok(await has(a,'#net','offline'),'offline notice');await a.fill('#extra','2 lemons');await a.press('#extra','Enter');ok(await has(a,'#shop','Lemons'),'offline add');await a.waitForTimeout(+(process.env.W??500)); // Firestore stores the change a moment after showing it. W=0 reloads at once and loses it now and then.
