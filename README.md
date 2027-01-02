@@ -1,8 +1,10 @@
 # DN Recipes
 
-A recipe box, meal planner and combined shopping list for a phone. Open it at https://darrisbutcher.github.io/dn-recipes/
+A recipe box, meal planner and combined shopping list for a phone. Open it at https://dn-recipes.web.app/
 
-- `docs/` is the app itself, served by GitHub Pages.
+- `docs/` is the app itself. A push to `main` publishes it to Firebase Hosting (`.github/workflows/publish.yml`) and to the older address, https://darrisbutcher.github.io/dn-recipes/, through GitHub Pages.
+- Publishing uses no stored password or key. Google trusts this repository's `main` branch to act as `github-publish@dn-recipes.iam.gserviceaccount.com`, which may only change Firebase Hosting.
+- An address the app runs on has to be listed in three places: Google Auth Platform > Clients (return address), the reCAPTCHA key "DN Recipes app" (domain), and Firebase Hosting or GitHub Pages.
 - `src/` and `build.py` make `docs/index.html` and `docs/cloud.js`. Run `npm install`, then `npm run build`.
 - `firestore.rules` is a copy of the database rules published in Firebase. Each Google account can only reach its own data, and the data of accounts that invited its email (`shares/`). Publish changes to it in Firebase before merging app changes that need them.
 - `docs/config.js` says which Firebase project to use. Those values are public by design.
